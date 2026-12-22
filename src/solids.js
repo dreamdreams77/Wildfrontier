@@ -7,23 +7,25 @@ import { clearance } from './steer.js';
 export const BOUNDS = { x0: -25, x1: 43, z0: -20, z1: 22 };
 
 const solids = [], doors = [];
-const add = (list, x, z, r, half = 0, h = 0, on = null) => { list.push({ x, z, r, half, h, on }); };
+const add = (list, x, z, r, half = 0, h = 0, on = null, kind = '') => { list.push({ x, z, r, half, h, on, kind }); };
 const inReach = (x, z, r) => x > BOUNDS.x0 - r - 1 && x < BOUNDS.x1 + r + 1 && z > BOUNDS.z0 - r - 1 && z < BOUNDS.z1 + r + 1;
 
 export function clearSolids() { solids.length = doors.length = 0; }
 // `on` is optional: a function that says whether the thing is there yet
 export function addSolid(x, z, r, on) { if (inReach(x, z, r)) add(solids, x, z, r, 0, 0, on); }
-export function addWall(x1, z1, x2, z2, r = .14, on) {
+export function addWall(x1, z1, x2, z2, r = .14, on, kind) {
   const len = Math.hypot(x2 - x1, z2 - z1);
-  add(solids, (x1 + x2) / 2, (z1 + z2) / 2, r, len / 2, Math.atan2(x2 - x1, z2 - z1), on);
+  add(solids, (x1 + x2) / 2, (z1 + z2) / 2, r, len / 2, Math.atan2(x2 - x1, z2 - z1), on, kind);
 }
+// Water people stay out of; animals drink, wade and swim there.
+export function addPool(x, z, r, on, half = 0) { addWall(x - half, z, x + half, z, r, on, 'pool'); }
 // Four walls round (cx,cz); `door` leaves an opening of that width in the middle of the front (+z) side.
-export function addRoom(cx, cz, w, d, door = 0, r = .16) {
+export function addRoom(cx, cz, w, d, door = 0, r = .16, kind) {
   const [x0, x1, z0, z1] = [cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2];
-  addWall(x0, z0, x1, z0, r); addWall(x0, z0, x0, z1, r); addWall(x1, z0, x1, z1, r);
+  addWall(x0, z0, x1, z0, r, null, kind); addWall(x0, z0, x0, z1, r, null, kind); addWall(x1, z0, x1, z1, r, null, kind);
   if (door) {
-    add(doors, cx, z1, r, door / 2, Math.PI / 2); addWall(x0, z1, cx - door / 2, z1, r); addWall(cx + door / 2, z1, x1, z1, r);
-  } else addWall(x0, z1, x1, z1, r);
+    add(doors, cx, z1, r, door / 2, Math.PI / 2); addWall(x0, z1, cx - door / 2, z1, r, null, kind); addWall(cx + door / 2, z1, x1, z1, r, null, kind);
+  } else addWall(x0, z1, x1, z1, r, null, kind);
 }
 
 // What the player has built, by type: how much of it is in the way ([radius] or [radius, half length]).
@@ -32,6 +34,8 @@ export function builtSolid(type, x, z, rot = 0) {
   const b = BUILT[type]; return b ? { x, z, r: b[0], half: b[1] || 0, h: Math.PI / 2 + rot } : null;
 }
 export const activeSolids = (extra = []) => solids.filter(s => !s.on || s.on()).concat(extra);
+// What stops an animal: the same, but water is open to them and doorways are not.
+export const animalSolids = (extra = []) => [...activeSolids(extra).filter(s => s.kind !== 'pool'), ...doors];
 
 // ---- creek ----
 const SHORE = 2.2;          // how near the middle of the creek someone can stand: ankles in the shallows

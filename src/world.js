@@ -9,13 +9,14 @@ import { skyFor } from './art/claydiorama.js';
 import { createContactShadows, buildLanterns } from './art/claydressing.js';
 import { setWaterActors, groundFx } from './art/terrain.js';
 import { makeBuildModel, setNight } from './art/structures.js';
-import { TIERS, detectTier, createGovernor, createResolution } from './art/quality.js';
+import { TIERS, detectTier, createGovernor, createResolution, createPacer } from './art/quality.js';
 import { createPost } from './art/post.js';
 import { setTextureScale } from './art/paint.js';
 import { setPhysical, mats } from './art/materials.js';
 import { createStaffLayer, createCrowd } from './npcs.js';
 import { bumps, clearance, steer, pushOut, slipOut } from './steer.js';
-import { BOUNDS, activeSolids, bridgeAt, builtSolid, leaveCreek, deckHeight, findPath, landing, route } from './solids.js';
+import { bodyOf, nearby, keepOut, stuck, hop } from './roam.js';
+import { BOUNDS, activeSolids, animalSolids, bridgeAt, builtSolid, leaveCreek, deckHeight, findPath, landing, route } from './solids.js';
 import { footprint } from './art/footprint.js';
 import { createBrain, profileOf, CALLS } from './ai.js';
 import { damp as dampM, approachSpeed, turnToward, avoid } from './motion.js';
@@ -138,11 +139,14 @@ export function createWorld(container){
  function removeAnimal(id){const i=animals.findIndex(a=>a.userData.id===id);if(i<0)return false;const [a]=animals.splice(i,1);scene.remove(a);return true}
 
  // scenery the ranger cannot walk through, refreshed now and then because the player builds and plants
- let scenery=[],sceneryT=0;
+ let scenery=[],sceneryT=0,animalScenery=[],yardFence=[];
  function trackScenery(dt){if((sceneryT-=dt)>0)return;sceneryT=.5;
   const built=[...buildItems.values()].map(m=>builtSolid(m.userData.type,m.position.x,m.position.z,m.rotation.y));
   for(const o of plantMap.values())built.push({x:o.position.x,z:o.position.z,r:.4*o.scale.x,half:0,h:0});
-  scenery=activeSolids(built.filter(Boolean))}
+  scenery=activeSolids(built.filter(Boolean));
+  const open=new Set(['pond','wallow','shelter']);   // animals drink from ponds and lie down in shelters
+  animalScenery=animalSolids([...buildItems.values()].map(m=>open.has(m.userData.type)?null:builtSolid(m.userData.type,m.position.x,m.position.z,m.rotation.y)).concat(built.slice(buildItems.size)).filter(Boolean));yardFence=animalScenery.filter(o=>o.kind==='yard')}
+ const wayRound=(a,to,list)=>route(a.position,to,nearby(list,a.position.x,a.position.z,bodyOf(a.userData.foot,a.scale.x).r,Infinity));let wayT=0;
  function placeRanger(x,z){sceneryT=0;trackScenery(0);const p=landing(x,z,scenery);ranger.position.set(p.x,0,p.z);ranger.userData.vel?.set(0,0,0)}
  const _was={x:0,z:0},walk={slip:0,side:0};
  const _d=new THREE.Vector3();const damp=(c,tg,r,dt)=>c+(tg-c)*(1-Math.exp(-r*dt));
@@ -198,9 +202,11 @@ export function createWorld(container){
   const stats=(hooks.stats&&hooks.stats(u.id))||{};
   if(u.hidden){u.rig.update(dt,{moving:false,anim:'idle',sleeping:false});return}
   if(u.destination){
-   _d.copy(u.destination).sub(a.position);_d.y=0;
+   // rescued animals are led round everything, and hop the fence of the recovery yard
+   if(u.wayFor!==u.destination){u.wayFor=u.destination;u.way=wayRound(a,u.destination,animalScenery.filter(o=>o.kind!=='yard'))}
+   const stop=u.way[0]||a.position;_d.set(stop.x-a.position.x,0,stop.z-a.position.z);
    if(_d.length()>.12){_d.normalize();a.position.addScaledVector(_d,dt*(u.recovery?.85:1.15));turnTo(a,Math.atan2(_d.x,_d.z),9,dt);moving=true}
-   else{a.position.x=u.destination.x;a.position.z=u.destination.z}
+   else if(u.way.length){a.position.x=stop.x;a.position.z=stop.z;u.way.shift()}
    u.vel=0;
   }else if(resting){mind.behaviour='rest';u.vel=damp(u.vel||0,0,6,dt)}
   else if(kind==='whoopingCrane'){
@@ -219,12 +225,18 @@ export function createWorld(container){
     u.thinkIn=.35+Math.random()*.45;
     if(dec.behaviour==='flee'&&prev!=='flee'&&hooks.onCall&&Math.random()<.7)hooks.onCall(kind,'alarm',a.position,CALLS[kind]);
    }
-   const tgt=mind.target;let desired=0,dd=0;
+   const body=bodyOf(u.foot,a.scale.x);if((u.nearIn=(u.nearIn??Math.random()*.5)-dt)<=0||!u.near){u.nearIn=.5;u.near=nearby(animalScenery,a.position.x,a.position.z,body.r+body.half)}
+   // a place inside a trunk or a wall means the spot beside it; when no headway is made, look for a way round once, then settle for here
+   if(mind.target&&u.aim!==mind.target){u.aim=mind.target;const p={x:mind.target.x,z:mind.target.z};pushOut(p,nearby(animalScenery,p.x,p.z,body.r,1));mind.target=u.aim=p;u.way=null;u.tried=false}
+   while(u.way&&u.way.length>1&&Math.hypot(u.way[0].x-a.position.x,u.way[0].z-a.position.z)<.4)u.way.shift();
+   const tgt=u.way&&u.way.length>1?u.way[0]:mind.target;let desired=0,dd=0;
    if(tgt){_d.set(tgt.x-a.position.x,0,tgt.z-a.position.z);dd=_d.length()}
    const arrived=!tgt||dd<.4;
    if(!arrived&&mind.behaviour!=='rest'){desired=u.speed*(mind.speed||1)*(1-.45*(u.sick||0))}
    u.vel=damp(u.vel||0,arrived?0:desired,mind.behaviour==='flee'?7:3.2,dt);   // accelerate and brake smoothly
-   if(u.vel>.02&&tgt&&dd>.05){_d.normalize();if(mind.behaviour!=='flee'&&inTheWay(a,_d.x*u.vel*dt,_d.z*u.vel*dt))u.vel=0;else a.position.addScaledVector(_d,u.vel*dt);turnTo(a,Math.atan2(_d.x,_d.z),mind.behaviour==='flee'?9:4.5,dt)}
+   if(u.vel>.02&&tgt&&dd>.05){_d.normalize();if(u.near.length){const v=steer(u,a.position.x,a.position.z,_d.x,_d.z,u.near);_d.set(v.x,0,v.z)}if(mind.behaviour!=='flee'&&inTheWay(a,_d.x*u.vel*dt,_d.z*u.vel*dt))u.vel=0;else a.position.addScaledVector(_d,u.vel*dt);turnTo(a,Math.atan2(_d.x,_d.z),mind.behaviour==='flee'?9:4.5,dt)}
+   keepOut(a.position,a.rotation.y,body,u.near,(u.vel+.8)*dt);
+   if(!arrived&&u.near.length&&stuck(u,tgt,Math.hypot(tgt.x-a.position.x,tgt.z-a.position.z),dt)){if(!u.tried&&t>wayT){u.tried=true;wayT=t+1.5;u.way=wayRound(a,mind.target,animalScenery)}else if(u.tried){mind.target=u.aim={x:a.position.x,z:a.position.z};u.way=null}}
    moving=u.vel>.06;
    if(arrived&&mind.behaviour!=='explore'||(arrived&&mind.timer>0)){anim=mind.anim||'idle'}else anim=moving?'idle':(mind.anim==='forage'?'forage':'idle');
    if(arrived&&mind.face)turnTo(a,Math.atan2(mind.face.x-a.position.x,mind.face.z-a.position.z),3.5,dt);
@@ -238,7 +250,7 @@ export function createWorld(container){
    if(hooks.onCall&&Math.random()<dt*.012&&(prof.social!=='solo'||kind==='bird'||kind==='cardinal'||kind==='owl'))hooks.onCall(kind,'contact',a.position,CALLS[kind]);
   }
   if(kind==='beaver'||kind==='riverOtter'){swim=Math.abs(a.position.x-7)<3.8&&Math.abs(a.position.z-1)<5.5;u.swimming=swim}
-  if(kind!=='whoopingCrane')a.position.y=0;
+  if(kind!=='whoopingCrane')a.position.y=u.destination&&!swim?Math.max(deckHeight(a.position.x,a.position.z),.75*hop(yardFence,a.position.x,a.position.z)):0;
   const run=mind.behaviour==='flee';const lying=u.lying=!!resting||(!moving&&anim==='rest');
   if(u.inView!==false)u.rig.update(dt,{moving,anim,sleeping:lying,dozing:!resting,alert:!!u.alert||mind.fear>.45,fear:mind.fear,swim,flying,speedScale:run?1.9:Math.max(.5,(u.vel||0)/(u.speed||.45)),run});
  }
@@ -314,23 +326,29 @@ export function createWorld(container){
  // Claymation pass: every solid material in the scene becomes plasticine; a slow sweep catches anything added later.
  let lastClaySweep=-9;
  const clayOpts=o=>o.name==='ground'?{boil:0,scale:.3,strength:.9,soft:.55,rim:.08}:o.isInstancedMesh?{boil:0,scale:.6,strength:.4,soft:.6,rim:.1}:o.isSkinnedMesh?o.material===mats.people()?{boil:.006,scale:.45,strength:.2,soft:1,rim:.35}:{boil:.01,scale:.7,strength:.6,soft:1,rim:.35}:{boil:.014,scale:.34,strength:.8,soft:.45,rim:.25};
- function claySweep(){if(clayOn)clayifyTree(scene,clayOpts);scene.traverse(o=>{if(o.isSkinnedMesh)o.castShadow=tier.charShadows})}claySweep();
+ function claySweep(){if(clayOn)clayifyTree(scene,clayOpts);scene.traverse(o=>{if(o.isSkinnedMesh)o.castShadow=tier.charShadows;
+  // three.js draws see-through two-sided materials twice and rebuilds them each time; ours are flat rings and water, once will do
+  for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])if(m.transparent&&m.side===THREE.DoubleSide)m.forceSinglePass=true})}claySweep();
  // Draw everything once, wherever it is, so shaders, textures and shapes are ready before the player walks up to them.
  function warmUp(){
   const undo=[];scene.traverse(o=>{if(o.isLight||o.userData.hidden)return;undo.push([o,o.visible,o.frustumCulled]);o.visible=true;o.frustumCulled=false});
   for(const o of shadowCasters())if(o)o.userData.inView=true;
   shadowDirty=1;shadowTick(0);renderFrame();for(const [o,v,f] of undo){o.visible=v;o.frustumCulled=f}renderFrame();clock.getDelta();
  }
+ // invisible things need no fresh positions; they get them the moment they are shown
+ scene.updateMatrixWorld=function(force){if(this.matrixAutoUpdate)this.updateMatrix();if(this.matrixWorldNeedsUpdate||force){this.matrixWorld.copy(this.matrix);this.matrixWorldNeedsUpdate=false;force=true}for(const o of this.children)if(o.visible||force)o.updateMatrixWorld(force)};
+ const pacer=createPacer(()=>resolution.soften());
  let skip=0,even=1/60;
- function animate(){
+ function animate(now=performance.now()){
+  requestAnimationFrame(animate);if(!pacer.due(now,rangerMoving))return;
   // steps follow a running average of the frame time: uneven frames would otherwise show up as judder
   const raw=Math.min(clock.getDelta(),.1);even+=(raw-even)*(raw>even*2.5?1:.15);const dt=Math.min(even,.066);const t=clock.elapsedTime;
-  update(dt,window.__wildKeys||{});crowd.update(dt,trackBodies());art.update(t,dt,env,ranger.position);contact.update(shadowCasters());updateEmotes(dt);updateHerd(dt);torch.intensity+=((env.night?7:0)-torch.intensity)*Math.min(1,dt*3);if(clayOn&&!rangerMoving)updateClay(t);if(t-lastClaySweep>2){lastClaySweep=t;claySweep()}if((wFrame++&1)===0)rippleUpdate();
+  update(dt,window.__wildKeys||{});crowd.update(dt,trackBodies());art.update(t,dt,env,ranger.position);contact.update(shadowCasters());updateEmotes(dt);updateHerd(dt);torch.intensity+=((env.night?7:0)-torch.intensity)*Math.min(1,dt*3);if(clayOn&&!rangerMoving)updateClay(t);if(t-lastClaySweep>(rangerMoving?8:2)){lastClaySweep=t;claySweep()}if((wFrame++&1)===0)rippleUpdate();
   // a full-screen panel hides most of the view on phones: draw it only now and then
   const covered=hooks.covered&&hooks.covered();
-  if(covered)resolution.pause();else{const f=governor.tick();if(f)perf.fps=Math.round(f);resolution.tick(undefined,!rangerMoving)}
+  if(covered){resolution.pause();pacer.pause()}else{const f=governor.tick();if(f)perf.fps=Math.round(f);resolution.tick(undefined,!rangerMoving,pacer.ideal())}
   if(cine){cine.t+=dt;const k=Math.min(1,cine.t/cine.duration);const e=k*k*(3-2*k);camera.position.copy(cine.P.getPoint(e));camera.lookAt(cine.Lk.getPoint(e));if(k>=1)stopCinematic()}
-  if(!covered||skip++%8===0){cullRigs();shadowTick(dt);renderFrame()}requestAnimationFrame(animate);
+  if(!covered||skip++%8===0){cullRigs();shadowTick(dt);renderFrame()}
  }
  animate();
  return {scene,camera,renderer,animals,ranger,addAnimal,removeAnimal,addBuildItem,updateBuildItem,removeBuildItem,selectBuildItem,setBuildMode,setPhotoMode,setZoom,photoSubjects,capture,syncStaff,setVisitors,placeRanger,staffRoute(a,b){sceneryT=0;trackScenery(0);return route(a,b,scenery)},nearResearchCentre,placeAnimal,focusResearchCentre(){following=false;target.set(-21,0,-7);cameraUpdate()},nearClinic(){return ranger.position.distanceTo(new THREE.Vector3(-21,0,5))<6.5},focus(x,z){following=false;target.set(x,0,z);cameraUpdate()},setAnimalStage,setAnimalState,setAnimalAction,setEnvironment,

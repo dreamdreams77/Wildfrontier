@@ -131,7 +131,7 @@ export function createBrain({rng=Math.random}={}){
   const size=agent.size||1;
   switch(best){
    case 'flee':{const l=Math.hypot(threatVec.x,threatVec.z)||1;const run=prof.run*(2.2+m.fear);target=inside({x:me.x+threatVec.x/l*run*2.2,z:me.z+threatVec.z/l*run*2.2});speed=prof.run;duration=1.6+m.fear*2;break}
-   case 'shelter':{const s=nearest(env.points&&env.points.shelter)||nearest(env.points&&env.points.cover);target=s?{x:s.x,z:s.z}:me;speed=1.3;duration=6+rng()*4;anim=s&&dist(me,s)<1.2?'rest':'idle';break}
+   case 'shelter':{const s=nearest(env.points&&env.points.shelter)||nearest(env.points&&env.points.cover);target=s?{x:s.x,z:s.z}:me;speed=1.3;duration=6+rng()*4;anim=s&&dist(me,s)<2.4?'rest':'idle';break}
    case 'drink':{const w=nearest(env.points&&env.points.water);if(w){const d=Math.max(.1,dist(me,w));target={x:w.x+(me.x-w.x)/d*Math.min(.9,d),z:w.z+(me.z-w.z)/d*Math.min(.9,d)}}else target=me;duration=3+rng()*3;break}
    case 'eat':{const f=nearest(env.points&&env.points.food);if(f&&hunger>60){target={x:f.x,z:f.z+.6};anim='feed'}else{target={x:home.x+(rng()-.5)*R*1.4,z:home.z+(rng()-.5)*R*1.4};anim=prof.diet==='carn'?'forage':'forage'}duration=4+rng()*5;break}
    case 'rest':target=me;duration=6+rng()*8;break;
