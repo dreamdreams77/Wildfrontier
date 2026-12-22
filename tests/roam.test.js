@@ -43,6 +43,9 @@ test('frames keep an even beat on slow phones and quick screens', () => {
   const wobbly = k => k % 3 ? 14 : 21;
   let soft = 3; const a = createPacer(() => soft-- > 0); assert.ok(uneven(play(a, 60, wobbly, 40)) < .02); assert.equal(a.every, 2); assert.ok(soft < 0, 'softened first');
   const b = createPacer(); play(b, 60, () => 9, 20); assert.equal(b.every, 1);
+  // a 90 Hz phone with one slow frame in seven, whose screen then drops to 60 Hz: each rate keeps its own beat
+  const e = createPacer(), job = k => k % 7 ? 8 : 14; assert.equal(uneven(play(e, 90, job, 15)), 0); assert.equal(e.every, 2); play(e, 60, job, 5, 15000); assert.equal(e.every, 1); play(e, 90, job, 5, 20000); assert.equal(e.every, 2);
+  assert.ok(e.report().fps > 40 && e.report().screen === 90);
   const c = createPacer(), g = play(c, 120, k => k % 2 ? 7 : 12, 20); assert.equal(c.every, 2); assert.equal(uneven(g), 0);
   const d = createPacer(); assert.ok(uneven(play(d, 90, k => k % 2 ? 9 : 14, 40)) < .02); assert.equal(d.every, 2);
 });

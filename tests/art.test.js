@@ -123,3 +123,9 @@ test('the art overhaul changes rendering only: gameplay state and saves are unto
   const sim2=createSimulation();const s2=createSanctuary(sim2);createOperations(s2);assert.equal(s2.restore(snap),true);
   assert.equal(s2.summary().ext.items.length,1);assert.equal(s2.residents().length,16);
 });
+
+test('people glide as they walk instead of hopping from leg to leg',()=>{
+  const r=makeRole('ranger'),h=r.getObjectByName('hips'),y=[];for(let i=0;i<300;i++){r.userData.rig.update(1/60,{moving:true,speedScale:1});if(i>120)y.push(h.position.y)}
+  const v=y.slice(1).map((a,i)=>a-y[i]),kick=Math.max(...v.slice(1).map((a,i)=>Math.abs(a-v[i])));
+  assert.ok(Math.max(...y)-Math.min(...y)<.04,'hips stay nearly level');assert.ok(kick<.003,'no jolt between steps');
+});
