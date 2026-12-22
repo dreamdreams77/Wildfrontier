@@ -37,29 +37,9 @@ const S=n=>Math.max(64,Math.min(768,Math.round(n*SCALE)));
 
 export const barkTexture=()=>memo('bark',()=>{
  const w=S(256),h=S(256),c=cv(w,h),x=c.getContext('2d'),r=rng(11);
- fillNoise(x,w,h,hexToRgb('#4a3829'),hexToRgb('#7a6244'),5,3,1);
- strokes(x,w,h,r,{colors:[hexToRgb('#2c2018'),hexToRgb('#3b2c1f'),hexToRgb('#5c4731')],count:900*SCALE,len:[14,48],width:[1.2,3.2],alpha:[.25,.6],angle:()=>Math.PI/2+(r()-.5)*.25});
+ fillNoise(x,w,h,hexToRgb('#6e543f'),hexToRgb('#94775b'),5,3,1);
+ strokes(x,w,h,r,{colors:[hexToRgb('#4a3528'),hexToRgb('#5a4434'),hexToRgb('#7a614a')],count:900*SCALE,len:[14,48],width:[1.2,3.2],alpha:[.25,.6],angle:()=>Math.PI/2+(r()-.5)*.25});
  strokes(x,w,h,r,{colors:[hexToRgb('#8d7554'),hexToRgb('#6f5a40')],count:260*SCALE,len:[6,20],width:[1,2.4],alpha:[.15,.35],angle:()=>Math.PI/2+(r()-.5)*.3});
- return toTex(c);
-});
-export const leafTexture=(tint='#5f8a47')=>memo('leaf'+tint,()=>{
- const w=S(256),h=S(256),c=cv(w,h),x=c.getContext('2d'),r=rng(5);const base=hexToRgb(tint);
- fillNoise(x,w,h,mixRgb(base,[20,40,20],.2),mixRgb(base,[215,230,130],.3),6,9,1);
- // clusters of painted leaves, lighter on top-left like a lit canopy
- for(let i=0;i<650*SCALE;i++){
-  const px=r()*w,py=r()*h,a=r()*Math.PI*2,l=7+r()*13,k=r();const col=mixRgb(mixRgb(base,[10,28,14],.25),mixRgb(base,[235,240,130],.45),k);
-  for(const ox of [-w,0,w])for(const oy of [-h,0,h]){x.save();x.translate(px+ox,py+oy);x.rotate(a);x.fillStyle=rgb(col,.5+r()*.4);x.beginPath();x.ellipse(0,0,l,l*.38,0,0,Math.PI*2);x.fill();x.strokeStyle=rgb([20,45,20],.22);x.lineWidth=1;x.beginPath();x.moveTo(-l,0);x.lineTo(l,0);x.stroke();x.restore()}
- }
- return toTex(c);
-});
-// Large painted ground: moss, soil and leaf litter (woodland) or dry grass and earth (savanna).
-export const groundTexture=(kind='woodland')=>memo('ground'+kind,()=>{
- const w=S(512),h=S(512),c=cv(w,h),x=c.getContext('2d'),r=rng(kind==='savanna'?71:31);
- const pal=kind==='savanna'?{a:'#c9ac68',b:'#e4cf8e',c:'#9a8348',d:'#f0e2a8'}:{a:'#6f8f54',b:'#92b365',c:'#7a6444',d:'#a4c474'};
- fillNoise(x,w,h,hexToRgb(pal.a),hexToRgb(pal.b),4,7,1);
- strokes(x,w,h,r,{colors:[hexToRgb(pal.c),hexToRgb(pal.a)],count:520*SCALE,len:[10,36],width:[3,9],alpha:[.1,.25]});
- strokes(x,w,h,r,{colors:[hexToRgb(pal.b),hexToRgb(pal.d)],count:1500*SCALE,len:[5,16],width:[1,2.4],alpha:[.2,.5],angle:()=>-Math.PI/2+(r()-.5)*.9});
- strokes(x,w,h,r,{colors:[hexToRgb(pal.c),[60,44,28]],count:420*SCALE,len:[4,9],width:[1.5,3],alpha:[.15,.4]});
  return toTex(c);
 });
 export const rockTexture=()=>memo('rock',()=>{

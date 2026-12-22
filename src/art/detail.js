@@ -48,11 +48,6 @@ export function buildSavannaDetail(scene,art,{F=1,G=1}={}){
  group.add(scatterMerged(i=>makeReeds(i+200,4),reeds));
  group.add(scatterMerged(i=>makeRock(i+300,{size:1,mossy:false}),stones));
 
- // trampled earth: the gate to the deck, around the waterholes and between enclosures
- const trail=softTexture((g,s)=>{g.clearRect(0,0,s,s);for(let i=0;i<260;i++){const x=r()*s,y=s*.5+(r()-.5)*s*.42*(1-Math.abs(x/s-.5)*.5);g.fillStyle='rgba('+(120+r()*24|0)+','+(92+r()*18|0)+','+(62+r()*14|0)+','+(.05+r()*.12)+')';g.beginPath();g.arc(x,y,2+r()*5,0,6.3);g.fill()}},128);
- const legs=[[17.5,.6,26,5.8],[26,5.8,31,3.2],[26,5.8,24,-4],[22,1,21,11],[31,3.2,38,-3]];
- {const b=decalBatch(trail);for(const [x1,z1,x2,z2] of legs){const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);b.add(len*1.05,2.0,{x:(x1+x2)/2,z:(z1+z2)/2,y:.04,rot:Math.atan2(dz,dx)*-1})}const m=b.build();m&&group.add(m)}
-
  // bare dust patches break up the uniform dry grass
  const dust=radial([[0,'rgba(176,130,86,.55)'],[.6,'rgba(168,124,82,.28)'],[1,'rgba(160,118,76,0)']]);
  {const b=decalBatch(dust);for(let i=0;i<Math.round(16*G+4);i++){const x=18+r()*26,z=-18+r()*36;if(POOLS.some(([cx,cz,rx,rz])=>((x-cx)/(rx+1))**2+((z-cz)/(rz+1))**2<1))continue;b.add(3+r()*4,2.5+r()*3,{x,z,y:.03+r()*.004,rot:r()*6})}const m=b.build();m&&group.add(m)}

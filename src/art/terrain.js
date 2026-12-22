@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fbm, smooth } from './noise.js';
-import { groundTexture, waterNormal, cloudTexture, canPaint } from './paint.js';
+import { waterNormal, cloudTexture, canPaint } from './paint.js';
+import { maskTexture, crackTexture } from './paths.js';
+
+const lin = h => { const c = new THREE.Color(h); return 'vec3(' + [c.r, c.g, c.b].map(v => v.toFixed(4)).join(',') + ')'; };   // sRGB hex to a linear GLSL constant
 
 // Ground, water, sky and distant landscape. The playable plane is almost flat (animals and people walk at y = 0);
 // hills rise only outside the reserve so the world feels enclosed by real landscape.
@@ -13,44 +16,14 @@ const clamp01 = v => Math.max(0, Math.min(1, v));
 // MASKS: where trails, meadows, woods and the creek bank sit
 // ------------------------------------------------------------
 
-function distToSegment(px, pz, ax, az, bx, bz) {
-  const abx = bx - ax, abz = bz - az;
-  const apx = px - ax, apz = pz - az;
-  const len2 = abx * abx + abz * abz;
-  const t = len2 > 0 ? clamp01((apx * abx + apz * abz) / len2) : 0;
-  return Math.hypot(px - (ax + abx * t), pz - (az + abz * t));
-}
-
 function ellipseMask(x, z, cx, cz, rx, rz, softness = 0.25) {
   const d = Math.hypot((x - cx) / rx, (z - cz) / rz);
   return 1 - smooth(1 - softness, 1, d);
 }
 
-const TRAILS = [
-  [-18, 10, -8, 5],
-  [-8, 5, -3, -5],
-  [-6, 4, 5.2, 4],
-  [-1, 2, 8.2, 10],
-  [-20, 5, -12, 7],
-  [-20, -7, -11, -2]
-];
-
-function trailMask(x, z) {
-  let d = 100;
-  for (const [ax, az, bx, bz] of TRAILS) d = Math.min(d, distToSegment(x, z, ax, az, bx, bz));
-  const broad = 1 - smooth(0.65, 1.65, d);
-  const core = 1 - smooth(0.18, 0.72, d);
-  return clamp01(broad * 0.55 + core * 0.45);
-}
-
 const biomeX = (x, z) => x + Math.sin(z * 0.16) * 2.2;
 const woodlandMask = (x, z) => 1 - smooth(9, 19, biomeX(x, z));
 const savannaMask = (x, z) => smooth(11, 19, biomeX(x, z));
-
-function dampCreekMask(x, z) {
-  const d = Math.abs(x - (7 + z * -0.075));
-  return (1 - smooth(2.4, 3.9, d)) * (1 - smooth(18, 22, Math.abs(z)));
-}
 
 const oakFloorMask = (x, z) => ellipseMask(x, z, -3, -5, 5.4, 4.7, 0.42);
 
@@ -97,18 +70,14 @@ export function heightAt(x, z) {
 // GROUND
 // ------------------------------------------------------------
 
-export const groundFx = { uCloudT: { value: 0 }, uCloud: { value: 0 } };   // drifting cloud shadows: time and strength (0 at night or in rain)
+export const groundFx = { uCloudT: { value: 0 }, uCloud: { value: 0 }, uSeason: { value: new THREE.Color('#ffffff') } };   // drifting cloud shadows: time and strength (0 at night or in rain)
 
 const GROUND_VERT_DECL = `#include <common>
 attribute float aSav;
-attribute float aTrail;
-attribute float aBank;
 attribute float aMeadow;
 attribute float aWood;
 attribute float aStation;
 varying float vSav;
-varying float vTrail;
-varying float vBank;
 varying float vMeadow;
 varying float vWood;
 varying float vStation;
@@ -117,8 +86,6 @@ varying vec2 vGW;
 
 const GROUND_VERT_BODY = `#include <begin_vertex>
 vSav = aSav;
-vTrail = aTrail;
-vBank = aBank;
 vMeadow = aMeadow;
 vWood = aWood;
 vStation = aStation;
@@ -126,12 +93,12 @@ vGW = (modelMatrix * vec4(position, 1.0)).xz;
 `;
 
 const GROUND_FRAG_DECL = `#include <common>
-uniform sampler2D mapB;
+uniform sampler2D uMask;
+uniform sampler2D uCrack;
+uniform vec3 uSeason;
 uniform float uCloudT;
 uniform float uCloud;
 varying float vSav;
-varying float vTrail;
-varying float vBank;
 varying float vMeadow;
 varying float vWood;
 varying float vStation;
@@ -153,43 +120,41 @@ float wfNoise(vec2 p){
 }
 `;
 
-// Replaces map_fragment wholesale: it must stay ONE replacement, because a second
-// replace of '#include <map_fragment>' would find nothing and silently never run.
+// Plain modelling clay, coloured by place: moss and olive in the woods, sand in the savanna, terracotta paths with
+// pressed cracks and a dark damp lip along the creek. Must stay ONE replacement of map_fragment.
 const GROUND_FRAG_BODY = `
-#ifdef USE_MAP
-  vec4 woodlandSample = texture2D(map, vMapUv);
-  vec4 savannaSample = texture2D(mapB, vMapUv);
-  diffuseColor *= mix(woodlandSample, savannaSample, vSav);
-#endif
-
 float macro =
-  wfNoise(vGW * 0.045) * 0.58 +
-  wfNoise(vGW * 0.13 + vec2(13.0, -7.0)) * 0.28 +
-  wfNoise(vGW * 0.42 - vec2(5.0, 11.0)) * 0.14;
+  wfNoise(vGW * 0.09) * 0.55 +
+  wfNoise(vGW * 0.31 + vec2(13.0, -7.0)) * 0.30 +
+  wfNoise(vGW * 1.1 - vec2(5.0, 11.0)) * 0.15;
+float patch1 = smoothstep(0.42, 0.62, macro);
 
-// Darker woodland soil and leaf litter
-vec3 forestTint = vec3(0.49, 0.53, 0.36) * (0.88 + macro * 0.24);
-diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * forestTint, vWood * 0.28);
+vec3 moss = mix(${lin('#66794a')}, ${lin('#8a9658')}, patch1);
+moss = mix(moss, ${lin('#4f6b4a')}, vWood * 0.55 * (1.0 - patch1 * 0.6));
+moss = mix(moss, ${lin('#95a05e')}, vMeadow * 0.35);
+moss = mix(moss, ${lin('#8b7656')}, vStation * 0.45) * uSeason;
+vec3 sand = mix(${lin('#bf9c62')}, ${lin('#d9bd85')}, patch1);
+vec3 base = mix(moss, sand, vSav);
 
-// Fresher meadow colouring
-vec3 meadowTint = vec3(0.74, 0.89, 0.55);
-diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * meadowTint, vMeadow * (1.0 - vSav) * 0.20);
+vec4 mask = texture2D(uMask, (vGW - vec2(${BOUNDS.cx.toFixed(1)}, 0.0)) / 130.0 + 0.5);
+float wob = wfNoise(vGW * 2.3) - 0.5;
+float edge = mask.r * 4.0 - 1.0 + wob * 0.22;
+float creek = mask.g * 8.0 + wob * 0.5;
 
-// Damp creek-bank soil
-vec3 bankTint = vec3(0.39, 0.34, 0.24);
-diffuseColor.rgb = mix(diffuseColor.rgb, bankTint * (0.83 + macro * 0.16), vBank * (1.0 - vSav) * 0.68);
+base = mix(base, mix(${lin('#57463a')}, ${lin('#8a6f52')}, smoothstep(2.5, 3.3, creek)), 1.0 - smoothstep(3.1, 3.9, creek));
 
-// Compacted walking trails
-vec3 pathTint = vec3(0.47, 0.40, 0.29);
-float pathBroken = clamp(vTrail * (0.84 + wfNoise(vGW * 1.15) * 0.28), 0.0, 1.0);
-diffuseColor.rgb = mix(diffuseColor.rgb, pathTint * (0.92 + macro * 0.13), pathBroken * 0.73);
+float path = 1.0 - smoothstep(-0.06, 0.12, edge);
+if (path > 0.0) {
+  float slab = texture2D(uCrack, vGW * 0.32 + wob * 0.03).r;
+  vec3 clayPath = mix(${lin('#9c7355')}, ${lin('#b58c69')}, macro);
+  clayPath = mix(clayPath, sand * vec3(0.80, 0.70, 0.62), vSav * 0.75);
+  clayPath *= mix(0.82, 1.0, smoothstep(0.05, 0.6, slab)) * mix(1.0, 0.86, smoothstep(-0.35, 0.0, edge));
+  base = mix(base, clayPath, path);
+}
+// soft dark seam where the path has been pressed into the ground
+base *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.34, abs(edge - 0.1))) * (1.0 - vSav * 0.6);
 
-// Disturbed earth around the field station
-vec3 stationTint = vec3(0.46, 0.42, 0.31);
-diffuseColor.rgb = mix(diffuseColor.rgb, stationTint, vStation * 0.18);
-
-// Break up large flat areas
-diffuseColor.rgb *= 0.94 + macro * 0.11;
+diffuseColor.rgb *= base * (0.9 + macro * 0.2);
 
 // Moving cloud shadows
 float cl =
@@ -207,7 +172,7 @@ export function buildGround(scene, { tier }) {
   g.translate(BOUNDS.cx, 0, 0);
 
   const p = g.attributes.position;
-  const col = [], sav = [], trails = [], banks = [], meadows = [], woods = [], stations = [];
+  const col = [], sav = [], meadows = [], woods = [], stations = [];
 
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
@@ -216,8 +181,6 @@ export function buildGround(scene, { tier }) {
     p.setY(i, y);
 
     sav.push(savannaMask(x, z));
-    trails.push(trailMask(x, z));
-    banks.push(dampCreekMask(x, z));
     meadows.push(meadowMask(x, z));
     woods.push(Math.max(woodlandMask(x, z) * 0.7, oakFloorMask(x, z)));
     stations.push(stationMask(x, z));
@@ -234,32 +197,22 @@ export function buildGround(scene, { tier }) {
 
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setAttribute('aSav', new THREE.Float32BufferAttribute(sav, 1));
-  g.setAttribute('aTrail', new THREE.Float32BufferAttribute(trails, 1));
-  g.setAttribute('aBank', new THREE.Float32BufferAttribute(banks, 1));
   g.setAttribute('aMeadow', new THREE.Float32BufferAttribute(meadows, 1));
   g.setAttribute('aWood', new THREE.Float32BufferAttribute(woods, 1));
   g.setAttribute('aStation', new THREE.Float32BufferAttribute(stations, 1));
   g.computeVertexNormals();
 
-  const woodlandTex = canPaint ? groundTexture('woodland') : null;
-  const savannaTex = canPaint ? groundTexture('savanna') : null;
-
+  const mask = maskTexture(size, BOUNDS.cx), crack = crackTexture();
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.97,
-    metalness: 0,
-    map: woodlandTex
+    metalness: 0
   });
 
-  // mapB reuses the woodland UV transform, so only the woodland repeat matters.
-  if (woodlandTex) {
-    woodlandTex.wrapS = woodlandTex.wrapT = THREE.RepeatWrapping;
-    woodlandTex.repeat.set(34, 34);
-  }
-  if (savannaTex) savannaTex.wrapS = savannaTex.wrapT = THREE.RepeatWrapping;
-
   mat.onBeforeCompile = shader => {
-    shader.uniforms.mapB = { value: savannaTex || woodlandTex };
+    shader.uniforms.uMask = { value: mask };
+    shader.uniforms.uCrack = { value: crack };
+    shader.uniforms.uSeason = groundFx.uSeason;
     shader.uniforms.uCloudT = groundFx.uCloudT;
     shader.uniforms.uCloud = groundFx.uCloud;
 
@@ -271,7 +224,7 @@ export function buildGround(scene, { tier }) {
       .replace('#include <common>', GROUND_FRAG_DECL)
       .replace('#include <map_fragment>', GROUND_FRAG_BODY);
   };
-  mat.customProgramCacheKey = () => 'wildfrontier-ground-overhaul-1';
+  mat.customProgramCacheKey = () => 'wildfrontier-ground-clay-2';
 
   const mesh = new THREE.Mesh(g, mat);
   mesh.receiveShadow = true;
@@ -355,7 +308,7 @@ diffuseColor.rgb += vec3(0.78, 0.90, 0.86) * (foam * 0.23 + glint * 0.14);
 diffuseColor.rgb += ripple * 0.055;
 
 // Fade the water out naturally at the shoreline
-float edgeAlpha = 1.0 - smoothstep(0.86, 1.0, r);
+float edgeAlpha = 1.0 - smoothstep(0.80, 0.94, r + wob * 1.6 + (wfWaterNoise(vWP.xz * 0.9) - 0.5) * 0.16);
 diffuseColor.a *= mix(0.68, 0.94, depth) * edgeAlpha + foam * 0.12;
 `;
 
@@ -451,6 +404,7 @@ export function makeWaterDisc(r, { color, sx = 1, sz = 1 } = {}) {
 export function buildSky(scene) {
   const u = {
     top: { value: new THREE.Color('#6b98c1') },
+    mid: { value: new THREE.Color('#b8c4c0') },
     horizon: { value: new THREE.Color('#c6c5a7') },
     sunDir: { value: new THREE.Vector3(-0.4, 0.8, 0.45).normalize() },
     sunColor: { value: new THREE.Color('#ffd9a0') },
@@ -474,6 +428,7 @@ void main(){
     fragmentShader: `
 varying vec3 vP;
 uniform vec3 top;
+uniform vec3 mid;
 uniform vec3 horizon;
 uniform vec3 sunDir;
 uniform vec3 sunColor;
@@ -482,14 +437,24 @@ uniform float night;
 float wfSkyHash(vec2 p){
   return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
+float wfSkyNoise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(wfSkyHash(i), wfSkyHash(i + vec2(1.0, 0.0)), f.x), mix(wfSkyHash(i + vec2(0.0, 1.0)), wfSkyHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 
 void main(){
   float h = clamp(vP.y, 0.0, 1.0);
-  vec3 c = mix(horizon, top, pow(h, 0.58));
+  // painted backdrop: three bands of colour dragged sideways with a wide brush
+  vec2 brush = vec2(vP.x * 2.6 + vP.z * 1.9, vP.y * 30.0 + vP.x * 1.5);
+  float streak = wfSkyNoise(brush) * 0.6 + wfSkyNoise(brush * vec2(2.3, 2.6) + 7.0) * 0.4 - 0.5;
+  float b = pow(h, 0.62) + streak * 0.2 * smoothstep(0.0, 0.12, h);
+  vec3 c = mix(mix(horizon, mid, smoothstep(0.02, 0.3, b)), top, smoothstep(0.26, 0.62, b));
+  c *= 1.0 + streak * 0.10;
 
   float s = max(dot(normalize(vP), normalize(sunDir)), 0.0);
-  float sunHalo = pow(s, 5.0) * 0.10;
-  float sunCore = pow(s, 70.0) * 0.52;
+  float sunHalo = pow(s, 5.0) * 0.06;
+  float sunCore = pow(s, 70.0) * 0.30;
   c += sunColor * (sunHalo + sunCore) * (1.0 - night);
 
   // Warm atmospheric band near the horizon
@@ -506,6 +471,7 @@ void main(){
   c += vec3(stars * 0.90, stars * 0.94, stars);
 
   gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
 }
 `
   });
@@ -614,16 +580,15 @@ export function buildHorizon(scene, fogColor) {
 
   // Distant treeline (seeded so the horizon is identical every load)
   // clay lollipop trees: a lumpy round canopy on a short trunk
-  const canopy = new THREE.IcosahedronGeometry(0.42, 2); canopy.scale(1, .86, 1); canopy.translate(0, 0.66, 0);
+  const canopy = mergeGeometries([[0, .74, 0, .3], [.25, .62, .08, .22], [-.22, .6, .14, .23], [.05, .58, -.25, .23], [-.08, .92, .05, .2]].map(([x, y, z, r]) => new THREE.IcosahedronGeometry(r, 1).translate(x, y, z)));
   const trunk = new THREE.CylinderGeometry(0.05, 0.07, 0.36, 6); trunk.translate(0, 0.18, 0);
   canopy.deleteAttribute('uv'); trunk.deleteAttribute('uv');
-  const treeGeo = mergeGeometries([canopy.toNonIndexed(), trunk.toNonIndexed()]);
-  treeGeo.computeVertexNormals();
+  const treeGeo = mergeGeometries([canopy, trunk.toNonIndexed()]);
 
-  const n = 190;
+  const n = 160;
   const trees = new THREE.InstancedMesh(
     treeGeo,
-    new THREE.MeshStandardMaterial({ color: '#385e40', roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }),
     n
   );
 
@@ -661,7 +626,7 @@ export function buildHorizon(scene, fogColor) {
     matrix.compose(pos, quat, scale);
     trees.setMatrixAt(k, matrix);
 
-    color.set('#79a86a').offsetHSL((random() - 0.5) * 0.06, 0, (random() - 0.5) * 0.12);
+    color.set('#4c6f58').offsetHSL((random() - 0.5) * 0.06, 0, (random() - 0.5) * 0.12);
     trees.setColorAt(k, color);
     k++;
   }
