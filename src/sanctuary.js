@@ -332,7 +332,7 @@ function useEnrichment(id,type){
  }
 
  function serialize(){
-  return {v:1,state:{...state,stock:{...state.stock},pregnancies:state.pregnancies.slice(),familyTree:state.familyTree.slice()},animals:residents().map(a=>({...a})),ext:Object.fromEntries(hooks.filter(h=>h.key&&h.serialize).map(h=>[h.key,h.serialize()]))};
+  return {v:1,woodland:sim.serialize(),state:{...state,stock:{...state.stock},pregnancies:state.pregnancies.slice(),familyTree:state.familyTree.slice()},animals:residents().map(a=>({...a})),ext:Object.fromEntries(hooks.filter(h=>h.key&&h.serialize).map(h=>[h.key,h.serialize()]))};
  }
  // Load a save. Nothing from the save is trusted: unknown or damaged parts are repaired or dropped, a damaged extension
  // block falls back to its defaults, and if anything still goes wrong the game is rolled back to how it was.
@@ -365,6 +365,8 @@ function useEnrichment(id,type){
    if(!isObj(block)){try{h.restore({})}catch{}continue}
    try{h.restore(block)}catch{try{h.restore({})}catch{}}   // a damaged block resets that system only
   }
+  // saves from before the woodland was kept: only the clock can be worked out, from the safari's
+  sim.restore(isObj(data.woodland)?data.woodland:{n:{minutes:state.minutes}});
   const keep=sim.animals.filter(a=>!a.managed);
   const animals=data.animals.map(sanitizeAnimal).filter(Boolean);
   sim.animals.length=0;sim.animals.push(...keep,...animals);

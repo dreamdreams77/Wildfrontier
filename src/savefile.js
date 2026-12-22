@@ -5,6 +5,10 @@ export const MAX_SAVE_BYTES=20e6;
 const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const parse=t=>{try{return JSON.parse(t)}catch{return null}};
 
+// Names and notes from a file end up in the page, so characters that could form markup are swapped for look-alikes.
+const plain=s=>s.replace(/</g,'‹').replace(/>/g,'›').replace(/"/g,'”');
+const clean=v=>typeof v==='string'?plain(v):Array.isArray(v)?v.map(clean):isObj(v)?Object.fromEntries(Object.entries(v).map(([k,x])=>[plain(k),clean(x)])):v;
+
 export function makeSaveFile(store,now=new Date()){
  const sanctuary=parse(store.getItem(SAVE_KEYS.sanctuary));if(!isObj(sanctuary))return null;
  const day=sanctuary.state&&sanctuary.state.day||1,pad=n=>String(n).padStart(2,'0');
@@ -13,7 +17,7 @@ export function makeSaveFile(store,now=new Date()){
 }
 // `canLoad(sanctuary)` tries the save on a throwaway game, so a damaged file is refused before anything changes.
 export function readSaveFile(text,canLoad=()=>true){
- const d=parse(text),bad=message=>({ok:false,message});
+ const d=clean(parse(text)),bad=message=>({ok:false,message});
  if(!isObj(d)||d.game!=='wild-frontier')return bad('That is not a Wild Frontier save file.');
  if(d.format!==1)return bad('That file comes from a newer version of the game. Refresh the page and try again.');
  let ok=false;try{ok=isObj(d.sanctuary)&&!!canLoad(parse(JSON.stringify(d.sanctuary)))}catch{}

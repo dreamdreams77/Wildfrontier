@@ -162,5 +162,58 @@ export function createSimulation(){
  function enrichHabitat(){if(forageSeeded)return {ok:false,message:'The north meadow forage plot has already been seeded.'};forageSeeded=true;habitat.food=clamp(habitat.food+8);habitat.biodiversity=clamp(habitat.biodiversity+3);restoration=Math.min(3000,restoration+45);recalc();add('Native forage patch seeded in the north meadow.');return {ok:true,message:'Native forage patch seeded. Food availability is improving.'}}
  function restoreRiparian(){if(riparianRestored)return {ok:false,message:'The creek bank buffer is already established.'};riparianRestored=true;habitat.wetland=clamp(habitat.wetland+13);habitat.water=clamp(habitat.water+7);habitat.connectivity=clamp(habitat.connectivity+8);habitat.biodiversity=clamp(habitat.biodiversity+5);habitat.disturbance=clamp(habitat.disturbance-4);restoration=Math.min(3000,restoration+85);recalc();add('Native sedges and willow buffer established along the creek bend.');return {ok:true,message:'Riparian buffer planted. Bank stability, wetland quality and habitat connectivity improved.'}}
  function installNestBoxes(){if(nestBoxesInstalled)return {ok:false,message:'The woodland nest boxes are already installed.'};nestBoxesInstalled=true;habitat.cover=clamp(habitat.cover+5);habitat.biodiversity=clamp(habitat.biodiversity+7);habitat.connectivity=clamp(habitat.connectivity+4);populations.breedingPairs=clamp(populations.breedingPairs+1,0,10);restoration=Math.min(3000,restoration+75);recalc();add('Three species-appropriate nest boxes installed along the oak corridor.');return {ok:true,message:'Nest boxes installed along the oak corridor. Nesting cover and breeding habitat improved.'}}
- return {animals,habitat,log,missions,familyTree,getResearchCentre,runResearchProject,tick,select,selected,act,scheduleFeed,installCameraTraps,conductPollinatorSurvey,startBreedingProgram,startMission,completeMission,serviceWater,restoreCover,enrichHabitat,restoreRiparian,installNestBoxes,behavior,get riparianRestored(){return riparianRestored},get nestBoxesInstalled(){return nestBoxesInstalled},get restoration(){return restoration},get waterStation(){return waterStation},get coverRestored(){return coverRestored},get forageSeeded(){return forageSeeded},get time(){return clock()},get phase(){return phase()},get weather(){return weather()},get day(){return day},get season(){return seasons[seasonIndex]},get populationBalance(){return populationBalance},get populations(){return populations},get migrationStatus(){return migrationStatus},get feedingSchedule(){return feedingSchedule},get breedingProgram(){return breedingProgram},get cameraNetwork(){return cameraNetwork},get cameraDataReady(){return cameraDataReady},get researchScore(){return researchScore},get pollinatorSurveyed(){return pollinatorSurveyed},get researchCentreUnlocked(){return researchCentreUnlocked}};
+ // ---- saving: everything the woodland remembers between visits (safari residents are saved by the sanctuary) ----
+ const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
+ function serialize(){
+  return JSON.parse(JSON.stringify({v:1,animals:animals.filter(a=>!a.managed),habitat,populations,missions:missions.map(({id,title,detail,animalId,status,kind})=>({id,title,detail,animalId,status,kind})),familyTree,log:log.slice(0,40),research:researchRecords,feedingSchedule,
+   breeding:{active:breedingProgram.active,geneticReview:breedingProgram.geneticReview,habitatScore:breedingProgram.habitatScore},
+   n:{minutes,restoration,researchScore,cameraInstalledAt,weatherIndex,weatherMinutes,seasonIndex,seasonMinutes,populationBalance,ecologyMinutes,breedingProgress,offspringSerial},
+   f:{waterStation,coverRestored,forageSeeded,riparianRestored,nestBoxesInstalled,cameraNetwork,cameraDataReady,pollinatorSurveyed,researchCentreUnlocked},selectedId,migrationStatus}));
+ }
+ // Wild animals from a save: residents are laid over their starting record, newcomers (kits, migrants, rescues) need a
+ // known species, and any value of the wrong type falls back to the default.
+ const NEWCOMER={name:'Unnamed',species:'Wildlife',condition:'Monitored',location:'North woodland',health:80,hydration:70,nutrition:70,stress:25,trust:0,injury:'No visible injury.',notes:'',energy:65,social:50,mood:'Curious',personality:'Alert',routine:'',sleeping:false,feedings:0};
+ const STAGES=['wild','sighted','assessed','stabilized','rehabilitating','released'],KINDS=new Set([...initialAnimals.map(a=>a.kind),'greatBlueHeron']);
+ function wildRecord(saved,base){
+  const out={...saved,...base};
+  for(const k of Object.keys(base))if(k!=='id'&&k!=='kind'&&typeof saved[k]===typeof base[k]&&(typeof saved[k]!=='number'||Number.isFinite(saved[k])))out[k]=saved[k];
+  for(const k of ['health','hydration','nutrition','stress','trust','energy','social'])out[k]=clamp(out[k]);
+  out.stage=STAGES.includes(saved.stage)?saved.stage:base.stage||'wild';
+  for(const k of ['ageDays','rehabSessions'])if(out[k]!==undefined&&!(Number.isFinite(out[k])&&out[k]>=0))delete out[k];
+  if(out.boredom!==undefined)out.boredom=Number.isFinite(out.boredom)?clamp(out.boredom):30;
+  if(out.scale!==undefined&&!(out.scale>.1&&out.scale<3))delete out.scale;
+  if(out.history!==undefined)out.history=Array.isArray(out.history)?out.history.filter(isObj):[];
+  if(out.parents!==undefined&&!(Array.isArray(out.parents)&&out.parents.every(x=>typeof x==='string')))delete out.parents;
+  if(out.traits!==undefined&&!(isObj(out.traits)&&['bold','social','curious','calm'].every(k=>Number.isFinite(out.traits[k]))))delete out.traits;
+  const p=out.habitatPosition;if(p!==undefined&&!(Array.isArray(p)&&p.length===2&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<80)))delete out.habitatPosition;
+  delete out.managed;return out;
+ }
+ function restore(d){
+  if(!isObj(d))return false;
+  const num=(v,cur,max=1e9)=>Number.isFinite(v)&&v>=0&&v<=max?v:cur,copyNumbers=(to,from,max)=>{if(isObj(from))for(const k of Object.keys(to))to[k]=num(from[k],to[k],max)};
+  const n=isObj(d.n)?d.n:{},f=isObj(d.f)?d.f:{},on=(k,cur)=>typeof f[k]==='boolean'?f[k]:cur;
+  minutes=num(n.minutes,minutes);restoration=num(n.restoration,restoration,3000);researchScore=num(n.researchScore,researchScore,100);cameraInstalledAt=num(n.cameraInstalledAt,cameraInstalledAt);
+  weatherIndex=Math.floor(num(n.weatherIndex,weatherIndex,weatherCycle.length-1));weatherMinutes=num(n.weatherMinutes,weatherMinutes,180);seasonIndex=Math.floor(num(n.seasonIndex,seasonIndex,seasons.length-1));seasonMinutes=num(n.seasonMinutes,seasonMinutes,1440*5);
+  populationBalance=num(n.populationBalance,populationBalance,100);ecologyMinutes=num(n.ecologyMinutes,ecologyMinutes,360);breedingProgress=num(n.breedingProgress,breedingProgress,1440*3);offspringSerial=Math.floor(num(n.offspringSerial,offspringSerial));
+  waterStation=on('waterStation',waterStation);coverRestored=on('coverRestored',coverRestored);forageSeeded=on('forageSeeded',forageSeeded);riparianRestored=on('riparianRestored',riparianRestored);nestBoxesInstalled=on('nestBoxesInstalled',nestBoxesInstalled);
+  cameraNetwork=on('cameraNetwork',cameraNetwork);cameraDataReady=on('cameraDataReady',cameraDataReady);pollinatorSurveyed=on('pollinatorSurveyed',pollinatorSurveyed);researchCentreUnlocked=on('researchCentreUnlocked',researchCentreUnlocked);
+  day=3+Math.floor((6*60+40+minutes)/1440);
+  copyNumbers(habitat,d.habitat,100);copyNumbers(populations,d.populations,100);
+  if(isObj(d.research))for(const k of Object.keys(researchRecords))researchRecords[k]=d.research[k]===true;
+  if(isObj(d.breeding)){breedingProgram.active=d.breeding.active===true;breedingProgram.geneticReview=d.breeding.geneticReview===true;breedingProgram.habitatScore=num(d.breeding.habitatScore,0,100)}
+  if(Array.isArray(d.animals)){
+   const saved=new Map();for(const a of d.animals.slice(0,400))if(isObj(a)&&typeof a.id==='string'&&!saved.has(a.id))saved.set(a.id,a);
+   const managed=animals.filter(a=>a.managed),wild=initialAnimals.map(a=>saved.has(a.id)?wildRecord(saved.get(a.id),a):{...a}),known=new Set([...managed,...wild].map(a=>a.id));
+   for(const a of saved.values())if(!known.has(a.id)&&KINDS.has(a.kind))wild.push(wildRecord(a,{...NEWCOMER,id:a.id,kind:a.kind}));
+   animals.length=0;animals.push(...wild,...managed);
+  }
+  const has=id=>animals.some(a=>a.id===id),text=(o,...ks)=>ks.every(k=>typeof o[k]==='string');
+  if(Array.isArray(d.missions))for(const m of d.missions){if(!isObj(m)||!['available','active','complete','locked'].includes(m.status))continue;const cur=missions.find(x=>x.id===m.id);if(cur)cur.status=m.status;else if(text(m,'id','title','detail','animalId','kind')&&has(m.animalId))missions.push({id:m.id,title:m.title,detail:m.detail,animalId:m.animalId,status:m.status,kind:m.kind})}
+  if(Array.isArray(d.familyTree))familyTree.splice(0,familyTree.length,...d.familyTree.filter(r=>isObj(r)&&text(r,'id','name','stage')&&Array.isArray(r.parents)));
+  if(Array.isArray(d.log))log.splice(0,log.length,...d.log.filter(l=>isObj(l)&&text(l,'time','text')).slice(0,40));
+  if(isObj(d.feedingSchedule))for(const [k,v] of Object.entries(d.feedingSchedule))if(has(k)&&/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(v))feedingSchedule[k]=v;
+  if(has(d.selectedId))selectedId=d.selectedId;if(typeof d.migrationStatus==='string')migrationStatus=d.migrationStatus;
+  recalc();return true;
+ }
+ return {serialize,restore,animals,habitat,log,missions,familyTree,getResearchCentre,runResearchProject,tick,select,selected,act,scheduleFeed,installCameraTraps,conductPollinatorSurvey,startBreedingProgram,startMission,completeMission,serviceWater,restoreCover,enrichHabitat,restoreRiparian,installNestBoxes,behavior,get riparianRestored(){return riparianRestored},get nestBoxesInstalled(){return nestBoxesInstalled},get restoration(){return restoration},get waterStation(){return waterStation},get coverRestored(){return coverRestored},get forageSeeded(){return forageSeeded},get time(){return clock()},get phase(){return phase()},get weather(){return weather()},get day(){return day},get season(){return seasons[seasonIndex]},get populationBalance(){return populationBalance},get populations(){return populations},get migrationStatus(){return migrationStatus},get feedingSchedule(){return feedingSchedule},get breedingProgram(){return breedingProgram},get cameraNetwork(){return cameraNetwork},get cameraDataReady(){return cameraDataReady},get researchScore(){return researchScore},get pollinatorSurveyed(){return pollinatorSurveyed},get researchCentreUnlocked(){return researchCentreUnlocked}};
 }

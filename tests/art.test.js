@@ -117,7 +117,7 @@ test('the art overhaul changes rendering only: gameplay state and saves are unto
   const sim=createSimulation();const s=createSanctuary(sim);const ops=createOperations(s);
   s.state.funds=4000;ops.hire('keeper');ops.place('pond',24,-6);
   const snap=JSON.parse(JSON.stringify(s.serialize()));
-  assert.equal(snap.v,1);assert.deepEqual(Object.keys(snap).sort(),['animals','ext','state','v']);
+  assert.equal(snap.v,1);assert.deepEqual(Object.keys(snap).sort(),['animals','ext','state','v','woodland']);
   assert.ok(snap.ext.ops.items.every(i=>['id','type','x','z','rot'].every(k=>k in i)),'build items keep their save format');
   assert.ok(snap.animals.every(a=>a.kind&&a.id&&a.habitatPosition));
   const sim2=createSimulation();const s2=createSanctuary(sim2);createOperations(s2);assert.equal(s2.restore(snap),true);

@@ -202,10 +202,11 @@ $('missionBtn').addEventListener('click',()=>{buildUI.close();sanctUI.close();ex
 $('buildBtn').addEventListener('click',()=>{sanctUI.close();exploreUI.close();missionsUI.close();exploreUI.exitPhoto();buildUI.open()});
 $('journalBtn').addEventListener('click',()=>{buildUI.close();sanctUI.close();exploreUI.exitPhoto();exploreUI.openJournal()});
 $('photoBtn').addEventListener('click',()=>{buildUI.close();sanctUI.close();exploreUI.togglePhoto()});
-const sanctUI=mountSanctuaryUI({files:{exportGame:()=>files.exportGame(),importGame:()=>files.importGame()},sim,sanct,ops,mgmt,release,social,stories,seasons,rating,world,toast,portraits,focusAnimal,openRecord,openBuild:()=>buildUI.open(),afterChange:()=>{renderHud();const a=sim.selected();if(!panel.classList.contains('hidden'))renderAnimal(a);save()}});
+const sanctUI=mountSanctuaryUI({files:{exportGame:()=>files.exportGame(),importGame:()=>files.importGame(),newGame:()=>files.newGame()},sim,sanct,ops,mgmt,release,social,stories,seasons,rating,world,toast,portraits,focusAnimal,openRecord,openBuild:()=>buildUI.open(),afterChange:()=>{renderHud();const a=sim.selected();if(!panel.classList.contains('hidden'))renderAnimal(a);save()}});
 const files={
  exportGame(){save();saveJournal();const f=makeSaveFile(localStorage);if(!f){toast('There is nothing to save yet.');return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([f.text],{type:'application/json'}));a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);toast('Saved to '+f.name)},
+ newGame(){frozen=true;try{localStorage.removeItem(SAVE_KEY)}catch{}location.reload()},
  importGame(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.id='saveFileInput';i.hidden=true;document.body.appendChild(i);
   i.addEventListener('cancel',()=>i.remove());i.addEventListener('change',async()=>{const f=i.files[0];i.remove();if(!f)return;let text='';try{if(f.size>MAX_SAVE_BYTES)throw 0;text=await f.text()}catch{}
    const r=readSaveFile(text,d=>createSanctuary(createSimulation()).restore(d));if(!r.ok){toast(r.message);return}
@@ -225,7 +226,12 @@ function frame(now){const dt=Math.min(.25,(now-prev)/1000);prev=now;acc+=dt*spee
  if(acc>=3&&now-lastHud>=700){const m=Math.floor(acc);acc-=m;lastHud=now;sim.tick(m);sanct.tick(m);rescue.tick();director.scan();for(const m of activities.scan()){toast('🏆 Milestone: '+m.label);audio.sfx('success')}renderHud();world.setVisitors(ops.state.visitors.onSite);if(!panel.classList.contains('hidden'))renderAnimal(sim.selected());sanctUI.refresh();missionsUI.refresh()}
  if(now-lastSave>10000){lastSave=now;save()}
  requestAnimationFrame(frame)}
-sim.animals.forEach(a=>{world.setAnimalStage(a.id,a.stage);world.setAnimalState(a.id,a)});world.setEnvironment(sim.phase,sim.weather.name);renderAnimal(sim.selected());renderHud();if(isPhone())panel.classList.add('hidden');document.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();document.body.classList.toggle('rail-open')});requestAnimationFrame(frame);
+// bring the world in line with the saved woodland: animals where they were left, finished projects built and ticked off
+sim.animals.forEach(a=>{if(!world.animals.some(w=>w.userData.id===a.id))world.addAnimal(a);world.placeAnimal(a.id,a.stage);world.setAnimalState(a.id,a)});
+{const done=sim.getResearchCentre().records;
+ for(const [ok,name] of [[sim.riparianRestored,'riparian'],[sim.nestBoxesInstalled,'nestBoxes'],[sim.cameraNetwork,'cameraTraps'],[done.wetland,'wetlandExpansion'],[done.meadow,'meadowCorridor'],[done.highland,'highlandReserve']])if(ok)world.setConservationProject(name);
+ for(const [ok,id] of [[sim.waterStation,'taskWater'],[sim.coverRestored,'taskCover'],[sim.forageSeeded,'taskForage'],[sim.riparianRestored,'taskRiparian'],[sim.nestBoxesInstalled,'taskNests'],[sim.cameraNetwork,'taskCameraTraps'],[sim.pollinatorSurveyed,'taskPollinators']])if(ok){$(id).classList.add('complete');$(id).querySelector('.task-check').textContent='✓'}}
+world.setEnvironment(sim.phase,sim.weather.name);renderAnimal(sim.selected());renderHud();if(isPhone())panel.classList.add('hidden');document.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();document.body.classList.toggle('rail-open')});requestAnimationFrame(frame);
 {const started=performance.now(),ready=()=>setTimeout(()=>$('loading').classList.add('done'),Math.max(0,1250-(performance.now()-started)));let done=false;
  const go=()=>{if(done)return;done=true;requestAnimationFrame(()=>{try{world.warmUp()}catch(e){console.warn('warm-up',e)}ready()})};world.art.ready.then(go,go);setTimeout(go,6000)}
 
