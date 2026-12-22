@@ -15,7 +15,7 @@ import { setTextureScale } from './art/paint.js';
 import { setPhysical, mats } from './art/materials.js';
 import { createStaffLayer, createCrowd } from './npcs.js';
 import { bumps, clearance, steer, pushOut, slipOut } from './steer.js';
-import { bodyOf, nearby, keepOut, stuck, hop } from './roam.js';
+import { bodyOf, nearby, keepOut, stuck, hop, planFlight, fly } from './roam.js';
 import { BOUNDS, activeSolids, animalSolids, bridgeAt, builtSolid, leaveCreek, deckHeight, findPath, landing, route } from './solids.js';
 import { footprint } from './art/footprint.js';
 import { createBrain, profileOf, CALLS } from './ai.js';
@@ -201,7 +201,15 @@ export function createWorld(container){
   const resting=u.sleeping||u.rescuePose||u.animation==='rescue'||u.animation==='rest';
   const stats=(hooks.stats&&hooks.stats(u.id))||{};
   if(u.hidden){u.rig.update(dt,{moving:false,anim:'idle',sleeping:false});return}
-  if(u.destination){
+  // cranes take short flights now and then, and when something frightens them
+  if(kind==='whoopingCrane'&&!u.flight&&!resting&&!u.destination){
+   u.flyIn=(u.flyIn??4+Math.random()*8)-dt;const scared=mind.behaviour==='flee'&&u.flyIn<10;
+   if(u.flyIn<=0||scared){u.flyIn=14+Math.random()*10;u.flight=planFlight(a.position,u.home,animalScenery,{away:scared?ranger.position:null,taken:bodies.filter(b=>b!==u.foot),ok:(x,z)=>x>BOUNDS.x0&&x<BOUNDS.x1&&z>BOUNDS.z0&&z<BOUNDS.z1&&bridgeAt(x,z)<0});if(!u.flight)u.flyIn=scared?11:3}
+  }
+  if(u.flight){
+   flying=moving=true;turnTo(a,Math.atan2(u.flight.x-u.flight.x0,u.flight.z-u.flight.z0),7,dt);
+   if(fly(u.flight,a.position,dt)){u.flight=null;flying=moving=false;u.nearIn=0;mind.timer=0;u.wayFor=null}u.vel=0;
+  }else if(u.destination){
    // rescued animals are led round everything, and hop the fence of the recovery yard
    if(u.wayFor!==u.destination){u.wayFor=u.destination;u.way=wayRound(a,u.destination,animalScenery.filter(o=>o.kind!=='yard'))}
    const stop=u.way[0]||a.position;_d.set(stop.x-a.position.x,0,stop.z-a.position.z);
@@ -209,11 +217,7 @@ export function createWorld(container){
    else if(u.way.length){a.position.x=stop.x;a.position.z=stop.z;u.way.shift()}
    u.vel=0;
   }else if(resting){mind.behaviour='rest';u.vel=damp(u.vel||0,0,6,dt)}
-  else if(kind==='whoopingCrane'){
-   const f=Math.max(0,Math.sin(t*.36+i*.7));flying=f>.2;const nx=u.home.x+Math.sin(t*.19+i)*1.6,nz=u.home.z+Math.cos(t*.15+i)*1.2;
-   if(flying){const dx=nx-a.position.x,dz=nz-a.position.z;if(Math.hypot(dx,dz)>.001)turnTo(a,Math.atan2(dx,dz),5,dt)}
-   a.position.x=nx;a.position.z=nz;a.position.y=.04+f*1.05;moving=flying;
-  }else{
+  else{
    u.thinkIn=(u.thinkIn??Math.random()*.6)-dt;mind.timer-=dt;
    // near-instant reaction when something frightening gets close
    const close=rangerMoving&&Math.hypot(a.position.x-ranger.position.x,a.position.z-ranger.position.z)<prof.fleeAt*.6;
@@ -250,7 +254,7 @@ export function createWorld(container){
    if(hooks.onCall&&Math.random()<dt*.012&&(prof.social!=='solo'||kind==='bird'||kind==='cardinal'||kind==='owl'))hooks.onCall(kind,'contact',a.position,CALLS[kind]);
   }
   if(kind==='beaver'||kind==='riverOtter'){swim=Math.abs(a.position.x-7)<3.8&&Math.abs(a.position.z-1)<5.5;u.swimming=swim}
-  if(kind!=='whoopingCrane')a.position.y=u.destination&&!swim?Math.max(deckHeight(a.position.x,a.position.z),.75*hop(yardFence,a.position.x,a.position.z)):0;
+  if(!u.flight)a.position.y=u.destination&&!swim?Math.max(deckHeight(a.position.x,a.position.z),.75*hop(yardFence,a.position.x,a.position.z)):0;
   const run=mind.behaviour==='flee';const lying=u.lying=!!resting||(!moving&&anim==='rest');
   if(u.inView!==false)u.rig.update(dt,{moving,anim,sleeping:lying,dozing:!resting,alert:!!u.alert||mind.fear>.45,fear:mind.fear,swim,flying,speedScale:run?1.9:Math.max(.5,(u.vel||0)/(u.speed||.45)),run});
  }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { steer, clearance } from '../src/steer.js';
-import { nearby, keepOut, stuck, hop } from '../src/roam.js';
+import { nearby, keepOut, stuck, hop, planFlight, fly } from '../src/roam.js';
 import { clearSolids, addPool, addRoom, animalSolids, activeSolids, route } from '../src/solids.js';
 import { createPacer } from '../src/art/quality.js';
 
@@ -45,4 +45,16 @@ test('frames keep an even beat on slow phones and quick screens', () => {
   const b = createPacer(); play(b, 60, () => 9, 20); assert.equal(b.every, 1);
   const c = createPacer(), g = play(c, 120, k => k % 2 ? 7 : 12, 20); assert.equal(c.every, 2); assert.equal(uneven(g), 0);
   const d = createPacer(); assert.ok(uneven(play(d, 90, k => k % 2 ? 9 : 14, 40)) < .02); assert.equal(d.every, 2);
+});
+
+test('cranes fly only where there is room for their wings, and land softly in the open', () => {
+  const list = [{ x: 2, z: 0, r: .6, half: 0, h: 0 }, { x: -3, z: 2, r: .3, half: 2, h: 1 }], body = { x: 0, z: 4, r: .3, half: .5, h: 0 }; let flew = 0;
+  for (let n = 0; n < 60; n++) {
+    const f = planFlight({ x: 0, z: 0 }, { x: 0, z: 0 }, list, { taken: [body] }); if (!f) continue; flew++;
+    const p = { x: 0, y: 0, z: 0 }; let top = 0, last = 0, jump = 0, i = 0;
+    for (let done = false; !done && i < 400; i++) { done = fly(f, p, 1 / 60); top = Math.max(top, p.y); jump = Math.max(jump, Math.abs(p.y - last)); last = p.y; for (const o of list) assert.ok(clearance(o, p.x, p.z).gap + .3 > 1.2, 'wings clear'); }
+    assert.ok(p.y < 1e-3 && top > .8 && jump < .08 && i < 400); assert.ok(clearance(body, p.x, p.z).gap > .15);
+  }
+  assert.ok(flew > 50); const ring = Array.from({ length: 12 }, (_, i) => ({ x: Math.cos(i * .5236) * 1.8, z: Math.sin(i * .5236) * 1.8, r: .5, half: 0, h: 0 }));
+  assert.equal(planFlight({ x: 0, z: 0 }, { x: 0, z: 0 }, ring), null);
 });
