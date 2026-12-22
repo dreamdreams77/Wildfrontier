@@ -19,7 +19,7 @@ export const GROUPS=[
 ];
 export const groupOf=k=>GROUPS.find(g=>g.tabs.some(([t])=>t===k))||GROUPS[0];
 
-export function mountSanctuaryUI({sanct,ops,mgmt,release,social,stories,seasons,rating,world,toast,afterChange,focusAnimal,openRecord,openBuild,portraits}){
+export function mountSanctuaryUI({files,sanct,ops,mgmt,release,social,stories,seasons,rating,world,toast,afterChange,focusAnimal,openRecord,openBuild,portraits}){
  const face=(kind,fallback)=>portraits?'<img class="p-img" alt="" src="'+portraits.portrait(kind)+'">':fallback;
  let panel=null,pointerDown=false,lastRender=0,tab='overview',pairKind='africanLion',maleId='',femaleId='';
 
@@ -45,7 +45,7 @@ export function mountSanctuaryUI({sanct,ops,mgmt,release,social,stories,seasons,
    +'<h3>Species</h3><div class="s-species">'+sum.species.map(s=>'<button data-act="species" data-kind="'+s.kind+'"><span>'+face(s.kind,s.emoji)+'</span><b>'+esc(s.common)+'</b><small>'+s.count+'/'+s.capacity+' · '+s.founders+' line'+(s.founders===1?'':'s')+' · welfare '+s.welfare+'% · habitat '+s.habitat+'%</small></button>').join('')+'</div>'
    +'<h3>Sanctuary goals</h3><ul class="s-goals">'+g.map(x=>'<li class="'+(x.done?'done':'')+'"><span>'+(x.done?'✓':'○')+'</span>'+esc(x.text)+'</li>').join('')+'</ul>'
    +'<h3>Recent events</h3><ul class="s-events">'+(sum.events.length?sum.events.map(e=>'<li><b>Day '+e.day+'</b> '+esc(e.text)+'</li>').join(''):'<li>No events yet.</li>')+'</ul>'
-   +'<div class="s-foot"><button data-act="travel">GO TO SAFARI GATE</button><button data-act="reset" class="s-danger">START A NEW SANCTUARY</button></div>';
+   +'<div class="s-foot"><button data-act="travel">GO TO SAFARI GATE</button><button data-act="export">SAVE TO A FILE</button><button data-act="import">LOAD A FILE</button><button data-act="reset" class="s-danger">START A NEW SANCTUARY</button></div>';
  }
 
  function residents(){
@@ -241,6 +241,8 @@ export function mountSanctuaryUI({sanct,ops,mgmt,release,social,stories,seasons,
   else if(a==='transfer')run(sanct.transferOut(id));
   else if(a==='open'){close();focusAnimal(id);openRecord(id)}
   else if(a==='travel'){world.ranger.position.set(15,0,2);world.focus(24,0);close();toast('You are at the safari gate. Walk in with WASD or the joystick.')}
+  else if(a==='export')files.exportGame();
+  else if(a==='import')files.importGame();
   else if(a==='reset'){if(confirm('Start a new sanctuary? Safari progress will be erased.')){try{localStorage.removeItem('wildfrontier.sanctuary.v1')}catch{}location.reload()}}
  }
  function focusSpecies(kind){const m=sanct.residents().find(a=>a.kind===kind);if(m){close();focusAnimal(m.id);toast(SPECIES[kind].common+': '+SPECIES[kind].notes)}}

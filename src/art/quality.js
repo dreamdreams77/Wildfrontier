@@ -29,11 +29,11 @@ export function createGovernor(onChange,start,canDrop=()=>true){
 export function createResolution(onChange,[min,max]=[.7,1.2]){
  let scale=1,frames=0,acc=0,good=0,ceiling=max,raised=false,last=null;
  return {get scale(){return scale},atMin:()=>scale<=min+.001,limits([a,b]){min=a;max=ceiling=b;const s=Math.max(a,Math.min(b,scale));if(s!==scale){scale=s;onChange(s)}},pause(){last=null;frames=acc=0},
-  tick(now=performance.now()){
+  tick(now=performance.now(),mayRaise=true){   // changing size costs a frame, so only sharpen while the player stands still
    if(last===null){last=now;return}const dt=now-last;last=now;if(dt<=0||dt>1000)return;frames++;acc+=dt;if(acc<1000||frames<4)return;
    const ms=acc/frames;frames=acc=0;let s=scale;
    if(ms>25){good=0;if(raised)ceiling=Math.max(min,scale-.1);raised=false;s=scale-(ms>40?.2:.1)}
-   else if(ms<18.5){if(++good>=3){good=0;raised=scale+.1<=ceiling+.001;if(raised)s=scale+.1}else if(good===2)raised=false}
+   else if(ms<18.5){if(!mayRaise)good=Math.min(good,2);else if(++good>=3){good=0;raised=scale+.1<=ceiling+.001;if(raised)s=scale+.1}else if(good===2)raised=false}
    else good=0;
    s=Math.round(Math.max(min,Math.min(ceiling,s))*100)/100;if(s!==scale){scale=s;onChange(s)}
   }};

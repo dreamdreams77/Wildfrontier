@@ -4,10 +4,9 @@ import * as THREE from 'three';
 //  - a tiling fingerprint / thumb-dent / tool-scratch texture, projected from all three axes so it works on any mesh
 //  - painted textures are softened toward their average colour, so they read as tinted clay rather than illustration
 //  - "boil": surfaces re-roll a tiny lumpy displacement at 12 fps, like an animator nudging the clay between frames
-//  - characters pose on twos (12 fps) while they still travel smoothly
+//  - animals pose at 24 fps, a light stop-motion touch; people, the ranger above all, move at the full frame rate
 //  - warm key light, violet-tinted shadows (never black), a warm table bounce underneath and a soft rim
 export const STOP_FPS = 12;
-const STEP = 1 / STOP_FPS;
 
 export const clayUniforms = {
   uClayFrame: { value: 0 },
@@ -167,9 +166,10 @@ export function clayifyTree(root, pick = () => ({})) {
   return n;
 }
 
-// Pose characters on twos: the rig only advances in 1/12 s steps (with the time it skipped), so limbs move like a
+// Stepped posing: the rig only advances in 1/fps steps (with the time it skipped), so limbs move like a
 // puppet re-posed between photographs while the creature still travels smoothly across the ground.
-export function stopMotionRig(rig, phase = Math.random()) {
+export function stopMotionRig(rig, fps = 24, phase = Math.random()) {
+  const STEP = 1 / fps;
   if (!rig || rig.stopMotion) return rig;
   const raw = rig.update.bind(rig); let acc = phase * STEP;
   rig.update = (dt, ctx) => { acc += dt; if (acc >= STEP) { raw(acc, ctx); acc = 0; } };
