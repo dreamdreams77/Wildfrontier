@@ -14,7 +14,7 @@ import { createPost } from './art/post.js';
 import { setTextureScale } from './art/paint.js';
 import { setPhysical, mats } from './art/materials.js';
 import { createStaffLayer, createCrowd } from './npcs.js';
-import { bumps } from './steer.js';
+import { bumps, clearance, steer, pushOut, slipOut } from './steer.js';
 import { footprint } from './art/footprint.js';
 import { createBrain, profileOf, CALLS } from './ai.js';
 import { damp as dampM, approachSpeed, turnToward, avoid } from './motion.js';
@@ -107,7 +107,7 @@ export function createWorld(container){
  function setZoom(z){camera.zoom=THREE.MathUtils.clamp(z,1,4);camera.updateProjectionMatrix()}
  function photoSubjects(){const out=[];const v=new THREE.Vector3();for(const a of animals){v.copy(a.position);v.y+=.7;const d=camera.position.distanceTo(v);v.project(camera);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05)continue;out.push({id:a.userData.id,kind:a.userData.kind,nx:v.x,ny:v.y,dist:d/camera.zoom,moving:a.userData.wanderTarget?a.userData.wanderTarget.distanceTo(a.position)>.15:false,sleeping:!!a.userData.sleeping,animation:a.userData.animation})}return out}
  function capture(frame){renderFrame();const src=renderer.domElement,W=src.width,H=src.height;const fw=W*frame.w,fh=fw*(10/16);const c=document.createElement('canvas');c.width=360;c.height=225;const x=c.getContext('2d');x.drawImage(src,(W-fw)/2,(H-fh)/2,fw,fh,0,0,360,225);try{return c.toDataURL('image/jpeg',.72)}catch{return null}}
- function syncStaff(list,dt){staffLayer.sync(list,dt)}
+ function syncStaff(list,dt){staffLayer.sync(list,dt,bodies)}
  function setVisitors(n){crowd.setCount(n)}
 
  function creatureOpts(data){return {sex:data.sex,young:!!(data.young||data.juvenile)}}
@@ -137,10 +137,13 @@ export function createWorld(container){
  function removeAnimal(id){const i=animals.findIndex(a=>a.userData.id===id);if(i<0)return false;const [a]=animals.splice(i,1);scene.remove(a);return true}
 
  const _d=new THREE.Vector3();const damp=(c,tg,r,dt)=>c+(tg-c)*(1-Math.exp(-r*dt));
- function turnTo(obj,heading,rate,dt){const by=Math.atan2(Math.sin(heading-obj.rotation.y),Math.cos(heading-obj.rotation.y))*Math.min(1,dt*rate);if(!inTheWay(obj,0,0,by))obj.rotation.y+=by}
+ function turnTo(obj,heading,rate,dt){const by=Math.atan2(Math.sin(heading-obj.rotation.y),Math.cos(heading-obj.rotation.y))*Math.min(1,dt*rate);if(obj.userData.destination||!inTheWay(obj,0,0,by))obj.rotation.y+=by}
  function updateRanger(dt,keys){
   let moving=false;const rv=ranger.userData.vel||(ranger.userData.vel=new THREE.Vector3());
-  if(ranger.userData.rescueTarget){const toward=ranger.userData.rescueTarget.clone().sub(ranger.position);toward.y=0;if(toward.length()>.8){toward.normalize();ranger.position.addScaledVector(toward,dt*2.2);ranger.rotation.y=Math.atan2(toward.x,toward.z);moving=true}else{ranger.userData.rescueTarget=null;ranger.userData.carrying=true}}
+  if(ranger.userData.rescueTarget){const toward=ranger.userData.rescueTarget.clone().sub(ranger.position);toward.y=0;const rt=ranger.userData.rescueTarget,rq=ranger.position,far=toward.length();
+   // there once within reach, or as close as the animal's own body allows
+   const beside=far<3&&bodies.some(o=>clearance(o,rt.x,rt.z).gap<0&&clearance(o,rq.x,rq.z).gap<.1);
+   if(far>.8&&!beside){const v=steer(ranger.userData,rq.x,rq.z,toward.x/far,toward.z/far,bodies);rq.x+=v.x*dt*2.2;rq.z+=v.z*dt*2.2;ranger.rotation.y=Math.atan2(v.x,v.z);moving=true}else{ranger.userData.rescueTarget=null;ranger.userData.carrying=true}}
   let dx=0,dz=0;if(keys.forward)dz-=1;if(keys.back)dz+=1;if(keys.left)dx-=1;if(keys.right)dx+=1;
   const want=new THREE.Vector3();if(keys.stick){dx=keys.stick.x;dz=keys.stick.y}   // touch: any direction, not just eight
   if(dx||dz){want.set(dx,0,dz).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw)}
@@ -148,7 +151,10 @@ export function createWorld(container){
   const sp0=rv.length(),spT=(dx||dz)?4.2:0;const sp1=approachSpeed(sp0,spT,16,22,dt);
   if(dx||dz){rv.lerp(want.multiplyScalar(Math.max(sp1,.01)),1-Math.exp(-14*dt));if(rv.length()>.01)rv.setLength(sp1)}else if(sp0>0){rv.multiplyScalar(sp0>0?sp1/sp0:0)}
   const spd=rv.length();
-  if(spd>.05){ranger.position.addScaledVector(rv,dt);ranger.position.x=THREE.MathUtils.clamp(ranger.position.x,-25,43);ranger.position.z=THREE.MathUtils.clamp(ranger.position.z,-20,22);ranger.rotation.y=turnToward(ranger.rotation.y,Math.atan2(rv.x,rv.z),10,dt);moving=true;following=true}
+  if(spd>.05)ranger.position.addScaledVector(rv,dt);
+  // animals are solid: stop against them, and slide along if the player keeps pushing
+  pushOut(ranger.position,bodies,(spd+2.4)*dt);if(spd>1)slipOut(ranger.userData,ranger.position,bodies,1.6*dt,.02);else ranger.userData.slip=0;
+  if(spd>.05){ranger.position.x=THREE.MathUtils.clamp(ranger.position.x,-25,43);ranger.position.z=THREE.MathUtils.clamp(ranger.position.z,-20,22);ranger.rotation.y=turnToward(ranger.rotation.y,Math.atan2(rv.x,rv.z),10,dt);moving=true;following=true}
   // damped follow camera: glides after the ranger instead of locking to them
   if(following){target.x=dampM(target.x,ranger.position.x,5,dt);target.z=dampM(target.z,ranger.position.z,5,dt)}
   if(Math.abs(distGoal-distance)>.01){distance=dampM(distance,distGoal,7,dt)}
@@ -161,9 +167,11 @@ export function createWorld(container){
  function pointsFor(){return {water:staticPoints.water.concat(dynamicPoints.water),shelter:staticPoints.shelter.concat(dynamicPoints.shelter),food:staticPoints.food.concat(dynamicPoints.food),enrich:dynamicPoints.enrich,cover:staticPoints.cover}}
  let cachedPoints=pointsFor();
  // each animal's body on the ground, for people to walk round; refreshed in place every frame
- const bodies=[];
- function trackBodies(){bodies.length=0;for(const a of animals){const u=a.userData,b=u.foot;if(!b||u.hidden||a.position.y>.6)continue;b.h=a.rotation.y;b.x=a.position.x+Math.sin(b.h)*b.off;b.z=a.position.z+Math.cos(b.h)*b.off;bodies.push(b)}return bodies}
- const inTheWay=(a,dx,dz,turn=0)=>{const b=a.userData.foot;if(!b||!crowd.people.length)return false;const h=a.rotation.y+turn;return bumps(b,a.position.x+Math.sin(h)*b.off+dx,a.position.z+Math.cos(h)*b.off+dz,crowd.people.map(p=>p.f.position),h)};
+ const bodies=[],folk=[];   // folk: everyone on foot, for animals to wait for
+ function trackBodies(){folk.length=0;folk.push(ranger.position);for(const p of crowd.people)folk.push(p.f.position);for(const f of staffLayer.figures.values())folk.push(f.position);
+  bodies.length=0;for(const a of animals){const u=a.userData,b=u.foot;if(!b||u.hidden||a.position.y>.6)continue;if(Math.abs(a.scale.x-b.size)>.02)Object.assign(b,footprint(a));   // it grew
+   b.h=a.rotation.y;b.x=a.position.x+Math.sin(b.h)*b.off;b.z=a.position.z+Math.cos(b.h)*b.off;bodies.push(b)}return bodies}
+ const inTheWay=(a,dx,dz,turn=0)=>{const b=a.userData.foot;if(!b)return false;const h=a.rotation.y+turn;return bumps(b,a.position.x+Math.sin(h)*b.off+dx,a.position.z+Math.cos(h)*b.off+dz,folk,h)};
  function updateAnimal(a,i,dt,t){
   const u=a.userData,kind=u.kind,prof=profileOf(kind);
   if(u.animationTime>0)u.animationTime=Math.max(0,u.animationTime-dt);else if(u.animation!=='idle'&&u.animation!=='forage'&&u.animation!=='drink'&&u.animation!=='play'&&u.animation!=='groom'&&u.animation!=='scratch')u.animation='idle';

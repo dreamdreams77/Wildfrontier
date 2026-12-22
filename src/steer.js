@@ -52,6 +52,22 @@ export function pushOut(p, obstacles, most = Infinity) {
   return p;
 }
 
+// Which way to slip along an animal: off to the side when at its nose or tail, otherwise towards the nearer end.
+function slipSide(o, c, q) {
+  const ax = Math.sin(o.h), az = Math.cos(o.h), along = c.nx * ax + c.nz * az, turn = c.nx * az - c.nz * ax;
+  return (Math.abs(along) > .5 ? -along * turn : ((q.x - o.x) * ax + (q.z - o.z) * az) * turn) < 0 ? -1 : 1;
+}
+
+// Someone still pressed closer than `gap` to an animal slides sideways along it; `walker.slip` keeps the side steady.
+export function slipOut(walker, q, bodies, step, gap = -.02) {
+  let tight = null;
+  for (const o of bodies) { const c = clearance(o, q.x, q.z); if (c.gap < gap) { gap = c.gap; tight = { o, c }; } }
+  if (!tight) { walker.slip = 0; return false; }
+  walker.slip = walker.slip || slipSide(tight.o, tight.c, q);
+  q.x -= tight.c.nz * walker.slip * step; q.z += tight.c.nx * walker.slip * step;
+  return true;
+}
+
 // Would an animal's body bump somebody by stepping to (x,z) or turning to h? Moving away from them is always allowed.
 export function bumps(body, x, z, people, h = body.h) {
   const next = { ...body, x, z, h };
