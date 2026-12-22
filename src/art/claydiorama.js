@@ -8,11 +8,11 @@ const mulberry = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t 
 
 // Sky colours per time of day: periwinkle and peach by day, violet and coral at dusk, deep indigo at night.
 export const SKY = {
-  Dawn: { top: '#8a7fd0', horizon: '#ffc4a4', fog: '#e8c4b8' },
-  Day: { top: '#7e95e0', horizon: '#f7dcc0', fog: '#dccfd2' },
-  Dusk: { top: '#4b3c98', horizon: '#f39478', fog: '#c99aa0' },
-  Night: { top: '#150f3a', horizon: '#3e3172', fog: '#2f2856' },
-  Rain: { top: '#76809e', horizon: '#bdb6c6', fog: '#a9a6b8' },
+  Dawn: { top: '#8fa8d2', mid: '#dcb4bc', horizon: '#fbd0a2', fog: '#e2c3b2' },
+  Day: { top: '#6a9ad6', mid: '#a6c8e4', horizon: '#eee4cc', fog: '#cdd5cc' },
+  Dusk: { top: '#7f97c0', mid: '#d98f94', horizon: '#f6ac6c', fog: '#c89a88' },
+  Night: { top: '#151a42', mid: '#2c2f63', horizon: '#4a4482', fog: '#2f2f58' },
+  Rain: { top: '#76859e', mid: '#9aa4b4', horizon: '#bfc0c6', fog: '#a6abb2' },
 };
 export function skyFor(phase, weather) {
   if (weather === 'Light rain' && phase !== 'Night') return SKY.Rain;
@@ -25,7 +25,7 @@ function cloudGeo(seed) {
   for (let i = 0; i < n; i++) {
     const t = n === 1 ? 0 : i / (n - 1) - .5, mid = 1 - Math.abs(t) * 1.3;
     const rx = 3.2 + r() * 2.6, ry = (1.8 + r() * 1.8) * (.6 + mid * .7), rz = 2.6 + r() * 2;
-    const g = blobGeo(rx, ry, rz, { seg: 14, noise: .18, freq: 1.1, seed: seed * 7 + i, low: C('#b8a8e0'), high: C('#fff6ec'), squash: .75 });
+    const g = blobGeo(rx, ry, rz, { seg: 14, noise: .18, freq: 1.1, seed: seed * 7 + i, low: C('#c3bdd6'), high: C('#fffaf0'), squash: .75 });
     parts.push(xform(g, { pos: [t * len, ry * .35 + r() * .6, (r() - .5) * 2.4] }));
   }
   return merge(parts);

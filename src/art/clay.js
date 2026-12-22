@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 // Claymation look, after Hollow Tide: every solid surface becomes hand-pressed plasticine.
-//  - a tiling fingerprint / thumb-dent / tool-scratch texture, projected from all three axes so it works on any mesh
+//  - a tiling thumb-dent / crack / tool-scratch texture with a trace of fingerprint, projected from all three axes so it works on any mesh
 //  - painted textures are softened toward their average colour, so they read as tinted clay rather than illustration
 //  - "boil": surfaces re-roll a tiny lumpy displacement at 12 fps, like an animator nudging the clay between frames
 //  - animals pose at 24 fps, a light stop-motion touch; people, the ranger above all, move at the full frame rate
@@ -14,7 +14,7 @@ export const clayUniforms = {
   uClayShadow: { value: new THREE.Color('#ece4ff') },
   uClayBounce: { value: new THREE.Color('#ffb98a') },
   uClayRimColor: { value: new THREE.Color('#ffe9cf') },
-  uClaySat: { value: 1.28 },
+  uClaySat: { value: 1.06 },
 };
 export const clayFrameAt = t => Math.floor(t * STOP_FPS);
 
@@ -34,10 +34,15 @@ export function clayHeightField(N = 256, seed = 7) {
   for (let k = 0; k < 9; k++) {
     const cx = r() * N, cz = r() * N, rad = N * (.12 + r() * .1), squash = .6 + r() * .4, rot = r() * Math.PI, freq = 1.25 + r() * .3;
     const c = Math.cos(rot), s = Math.sin(rot);
-    each(cx, cz, rad, (t, dx, dy) => { const u = dx * c + dy * s, v = (-dx * s + dy * c) / squash; return Math.cos(Math.hypot(u, v) * freq) * .5 * (1 - t * t); });
+    each(cx, cz, rad, (t, dx, dy) => { const u = dx * c + dy * s, v = (-dx * s + dy * c) / squash; return Math.cos(Math.hypot(u, v) * freq) * .11 * (1 - t * t); });
+  }
+  // dry hairline cracks wandering across the surface
+  for (let k = 0; k < 9; k++) {
+    let x = r() * N, y = r() * N, a = r() * Math.PI * 2; const len = N * (.12 + r() * .25);
+    for (let s = 0; s < len; s++) { each(x, y, 1.9, t => -.42 * (1 - t)); a += (r() - .5) * .55; x += Math.cos(a); y += Math.sin(a); }
   }
   // thumb dents: broad shallow hollows with a soft raised lip
-  for (let k = 0; k < 6; k++) each(r() * N, r() * N, N * (.1 + r() * .08), t => -Math.exp(-t * t * 4) * 1.4 + Math.exp(-((t - .85) ** 2) * 40) * .3);
+  for (let k = 0; k < 14; k++) each(r() * N, r() * N, N * (.1 + r() * .08), t => -Math.exp(-t * t * 4) * 1.4 + Math.exp(-((t - .85) ** 2) * 40) * .3);
   // modelling-tool drags
   for (let k = 0; k < 4; k++) {
     let x = r() * N, y = r() * N; const a = r() * Math.PI * 2, len = N * (.05 + r() * .12), w = 1.2 + r();

@@ -7,7 +7,7 @@ import { buildWorldArt } from './art/world-art.js';
 import { clayifyTree, updateClay, setClayMood, mountFilmFinish, setClayLite } from './art/clay.js';
 import { skyFor } from './art/claydiorama.js';
 import { createContactShadows, buildLanterns } from './art/claydressing.js';
-import { setWaterActors } from './art/terrain.js';
+import { setWaterActors, groundFx } from './art/terrain.js';
 import { makeBuildModel, setNight } from './art/structures.js';
 import { TIERS, detectTier, createGovernor, createResolution } from './art/quality.js';
 import { createPost } from './art/post.js';
@@ -30,7 +30,7 @@ export function createWorld(container){
  const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,260);camera.position.set(10,9,13);
  const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(devicePixelRatio,tier.pixelRatio));renderer.shadowMap.enabled=tier.shadows;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
- renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;container.appendChild(renderer.domElement);
+ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.32;container.appendChild(renderer.domElement);
  const clayOn=!/[?&]clay=0/.test(location.search);setClayLite(tierName==='low');   // ?clay=0 turns the claymation pass off (comparison, very weak devices)
  if(clayOn)mountFilmFinish(container.parentElement||document.body);
  let post=null;
@@ -230,17 +230,17 @@ export function createWorld(container){
  let lastPhase='';const env={wind:.7,rain:false,night:false,glow:false,season:'Spring'};
  function setEnvironment(phase,weather,season='Spring'){
   const night=phase==='Night',dusk=phase==='Dusk',dawn=phase==='Dawn';phaseNow=phase;nightNow=night;wx.rain=weather==='Light rain';wx.storm=false;env.night=night;env.glow=night||dusk;env.season=season;env.rain=weather==='Light rain';env.wind=weather==='Breezy'?1.8:weather==='Light rain'?1.25:.7;
-  const S=SEASON[season]||SEASON.Spring;mats.leaf().color.set(S.leaf);mats.leafDry().color.set(S.leaf);
+  const S=SEASON[season]||SEASON.Spring;mats.leaf().color.set(S.leaf);mats.leafDry().color.set(S.leaf);groundFx.uSeason.value.set(S.grass);
   art.grass.material.color.set(S.grass);art.savannaGrass.material.color.set(season==='Winter'?'#e0d8c0':'#ffffff');
-  sun.intensity=night?.9:dusk?1.7:dawn?2.4:season==='Winter'?2.7:3.4;
-  sun.color.set(night?'#8ea6c8':dusk?'#f0a068':dawn?'#ffc890':season==='Winter'?'#d7e2ed':'#ffe5bd');
-  const ang=night?[0,28,6]:dusk?[34,8,10]:dawn?[-34,8,10]:[-8,22,12];sun.position.set(ang[0]+14,ang[1],ang[2]);
-  hemi.intensity=night?1.4:dusk?1.3:1.7;hemi.color.set(night?'#7f93bb':dusk?'#f0c8a0':'#f3f1dc');hemi.groundColor.set(night?'#352f5c':dusk?'#6a4a6e':'#6a5a7e');setClayMood({night,dusk});
+  sun.intensity=night?.9:dusk?2.0:dawn?2.6:season==='Winter'?2.7:3.4;
+  sun.color.set(night?'#8ea6c8':dusk?'#ffc49a':dawn?'#ffd6ae':season==='Winter'?'#d7e2ed':'#ffe5bd');
+  const ang=night?[0,28,6]:dusk?[34,11,12]:dawn?[-34,11,12]:[-18,20,13];sun.position.set(ang[0]+14,ang[1],ang[2]);
+  hemi.intensity=night?2.1:dusk||dawn?2.2:1.9;hemi.color.set(night?'#7f93bb':dusk?'#e6d2dc':'#f3f1dc');hemi.groundColor.set(night?'#352f5c':dusk?'#6a4a6e':'#6a5a7e');setClayMood({night,dusk});
   fill.intensity=night?1.0:.55;fill.color.set(night?'#6a86c8':'#a8c4ff');
   const P=skyFor(phase,weather),sky=P.fog;
   scene.fog.color.set(sky);scene.background.set(sky);scene.fog.density=weather==='Light rain'?.017:night?.012:.011;
-  const U=art.sky.uniforms;U.horizon.value.set(P.horizon);U.top.value.set(P.top);U.sunDir.value.set(sun.position.x-14,sun.position.y,sun.position.z).normalize();U.sunColor.value.copy(sun.color);U.night.value=night?1:0;
-  art.sky.cmats.forEach(m=>{m.color.set(night?'#3e3866':dusk?'#ffb8a6':dawn?'#ffd8c8':weather==='Light rain'?'#a6a6b8':'#ffffff');m.opacity=night?.35:weather==='Light rain'?.95:.85});
+  const U=art.sky.uniforms;U.horizon.value.set(P.horizon);U.mid.value.set(P.mid);U.top.value.set(P.top);U.sunDir.value.set(sun.position.x-14,sun.position.y,sun.position.z).normalize();U.sunColor.value.copy(sun.color);U.night.value=night?1:0;
+  art.sky.cmats.forEach(m=>{m.color.set(night?'#8a86b8':dusk?'#ffeee6':dawn?'#fff0e8':weather==='Light rain'?'#a6a6b8':'#ffffff');m.opacity=night?.35:weather==='Light rain'?.95:.85});
   art.horizon.ridgeMat.color.set(P.horizon).lerp(new THREE.Color(P.top),.35);art.diorama.setTime({night,dusk,sunDir:U.sunDir.value});setNight(night||dusk);lanterns.setNight(night||dusk);
   if(phase!==lastPhase){lastPhase=phase;refreshEnv();redrawShadows()}
  }
@@ -281,7 +281,7 @@ export function createWorld(container){
  }
  // Claymation pass: every solid material in the scene becomes plasticine; a slow sweep catches anything added later.
  let lastClaySweep=-9;
- const clayOpts=o=>o.name==='ground'?{boil:0,scale:.16,strength:1.1,soft:.55,rim:.08}:o.isInstancedMesh?{boil:0,scale:.6,strength:.4,soft:.6,rim:.1}:o.isSkinnedMesh?{boil:.01,scale:.7,strength:.6,soft:1,rim:.35}:{boil:.014,scale:.34,strength:.8,soft:.45,rim:.25};
+ const clayOpts=o=>o.name==='ground'?{boil:0,scale:.3,strength:.9,soft:.55,rim:.08}:o.isInstancedMesh?{boil:0,scale:.6,strength:.4,soft:.6,rim:.1}:o.isSkinnedMesh?{boil:.01,scale:.7,strength:.6,soft:1,rim:.35}:{boil:.014,scale:.34,strength:.8,soft:.45,rim:.25};
  function claySweep(){if(clayOn)clayifyTree(scene,clayOpts);scene.traverse(o=>{if(o.isSkinnedMesh)o.castShadow=tier.charShadows})}claySweep();
  // Draw everything once, wherever it is, so shaders, textures and shapes are ready before the player walks up to them.
  function warmUp(){

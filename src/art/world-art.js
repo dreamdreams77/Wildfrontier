@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { buildGround, buildSky, buildHorizon, makeWaterPlane, makeWaterDisc, updateWater } from './terrain.js';
-import { makeOak, makePine, makeAcacia, makeBaobab, makeBush, makeBamboo, makeRock, makeLog, makeGrass, makeFlowers, makeFern, makeMushroom, makeReeds, makeWillow, scatterMerged } from './vegetation.js';
+import { makeOak, makePine, makeAcacia, makeBaobab, makeBush, makeBamboo, makeRock, makeLog, makeGrass, makeFlowers, makeFern, makeMushroom, makeReeds, makeWillow, makeMound, makeCushions, scatterMerged } from './vegetation.js';
 import { makeCabin, makeRecoveryYard, makeClinic, makeResearchLodge, makeSafariGate, makeDeck, makeTrough, makeSignpost, makeBoardwalk, makeNestBox, makeCameraTrap, makeHighlandReserve, makeWetland, makeMeadowPatch } from './structures.js';
 import { blobGeo } from './meshkit.js';
 import { wind } from './materials.js';
+import { onPath, creekDist, buildPebbles } from './paths.js';
+import { creekX } from './kenney-layout.js';
 import { rng } from './noise.js';
 import { buildSavannaDetail } from './detail.js';
 import { createAtmosphere } from './atmosphere.js';
@@ -24,14 +26,16 @@ export function buildWorldArt(scene,{tier}={}){
 
  // ----- creek -----
  const creek=makeWaterPlane(5,40);creek.rotation.z=.28;creek.position.set(7,.06,0);scene.add(creek);art.creek=creek;
- const mud=new THREE.Mesh(new THREE.PlaneGeometry(7.2,41),new THREE.MeshStandardMaterial({color:'#6e5c42',roughness:1}));mud.rotation.x=-Math.PI/2;mud.rotation.z=.28;mud.position.set(7,.035,0);mud.receiveShadow=true;scene.add(mud);
- const bankRocks=[];const rr=rng(8);for(let i=0;i<36;i++){const z=-18+i*1.05;const side=i%2?1:-1;bankRocks.push([7+Math.sin(.28)*z*.0+side*(2.9+rr()*.6)+z*.28*-0+0,0,z,rr()*6,.45+rr()*.5])}
- const stones=scatterMerged(i=>makeRock(i+100,{size:.5+(i%3)*.12,mossy:true}),bankRocks.map(([x,,z,rot,s])=>[x+(-z*0.27*0.2),0,z,rot,s]));scene.add(stones);
- for(let i=0;i<9;i++){const ring=new THREE.Mesh(new THREE.RingGeometry(.16,.2,28),new THREE.MeshBasicMaterial({color:'#e8f4ea',transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.set(5.9+(i%3)*.82,.09,-13+Math.floor(i/3)*8.5);ring.userData.phase=i*.71;ring.userData.base=.65+(i%3)*.12;scene.add(ring);(art.ripples||(art.ripples=[])).push(ring)}
+ const bridges=z=>Math.abs(z+8)<1.6||Math.abs(z-3.2)<1.6;
+ const bankRocks=[];const rr=rng(8);for(let i=0;i<44;i++){const z=-18.5+i*.86,side=i%2?1:-1;if(bridges(z))continue;bankRocks.push([creekX(z)+side*(2.75+rr()*.7),0,z,rr()*6,.35+rr()*.5])}
+ scene.add(scatterMerged(i=>makeRock(i+100,{size:.5+(i%3)*.12}),bankRocks));
+ for(let i=0;i<9;i++){const ring=new THREE.Mesh(new THREE.RingGeometry(.16,.2,28),new THREE.MeshBasicMaterial({color:'#e8f4ea',transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;{const rz=-13+Math.floor(i/3)*8.5+(i%3);ring.position.set(creekX(rz)-1+(i%3)*.9,.09,rz)}ring.userData.phase=i*.71;ring.userData.base=.65+(i%3)*.12;scene.add(ring);(art.ripples||(art.ripples=[])).push(ring)}
 
+ const off=(x,z,room=.25)=>onPath(x,z,room)||creekDist(x,z)<3;   // not a place to plant
+ const bad=(x,z)=>(x>-24&&x<-16&&z>3&&z<13)||(x>-16&&x<-8&&z>3&&z<11)||(x>-26&&x<-16&&z>1.5&&z<8.5)||(x>-26&&x<-16&&z>-11&&z<-3);   // buildings
  // ----- woodland trees -----
  const treeAt=[];
- for(let i=0;i<22;i++){const x=-19+(i%6)*7.3,z=-18+Math.floor(i/6)*11.5;if(Math.abs(x)<7&&Math.abs(z)<9)continue;treeAt.push({x,z,s:.8+(i%4)*.17,seed:i,pine:z<-9&&i%2===0})}
+ for(let i=0;i<22;i++){const x=-19+(i%6)*7.3,z=-18+Math.floor(i/6)*11.5;if(Math.abs(x)<7&&Math.abs(z)<9||off(x,z,1))continue;treeAt.push({x,z,s:.8+(i%4)*.17,seed:i,pine:z<-9&&i%2===0})}
  for(const t of treeAt){if(Math.hypot(t.x-1.1,t.z+20.4)<7)continue;   // keep the waterfall clear
   const tr=t.pine?makePine(t.seed,t.s*1.15):makeOak(t.seed,{scale:t.s,detail:F>.7?1:.6});tr.position.set(t.x,0,t.z);tr.rotation.y=t.seed;scene.add(tr)}
  for(const [x,z,s,seed] of [[-10,1,1.5,4],[12,-8,1.35,2],[-15,-13,1.25,8]]){const t=makeOak(seed,{scale:s});t.position.set(x,0,z);scene.add(t)}
@@ -41,16 +45,20 @@ export function buildWorldArt(scene,{tier}={}){
  for(let i=0;i<Math.round(46*F);i++){const a=fr()*Math.PI*2;const ex=Math.cos(a),ez=Math.sin(a);const x=9+ex*(38+fr()*7)*(Math.abs(ex)>.7?1.2:1),z=ez*(25+fr()*6);if(x>14&&x<44&&Math.abs(z)<24)continue;frame.push([x,0,z,fr()*6,.9+fr()*.9])}
  scene.add(scatterMerged(i=>i%3?makePine(i,1.2+(i%5)*.12):makeOak(i+50,{scale:1,detail:.4}),frame));
  // ----- rocks, logs, mushrooms, ferns -----
- const rocks=[];for(let i=0;i<24;i++){const x=Math.sin(i*7.2)*17,z=Math.cos(i*4.8)*16;if(x>14)continue;rocks.push([x,0,z,i,.35+(i%3)*.25])}
+ const rocks=[];for(let i=0;i<24;i++){const x=Math.sin(i*7.2)*17,z=Math.cos(i*4.8)*16;if(x>14||off(x,z,.6))continue;rocks.push([x,0,z,i,.35+(i%3)*.25])}
  scene.add(scatterMerged(i=>makeRock(i+3,{size:1}),rocks));
- const logs=[];for(let i=0;i<9;i++){const x=-17+(i*7.3)%31,z=-14+(i*11.7)%27;if(Math.abs(x+3)<4&&Math.abs(z+5)<4)continue;logs.push([x,0,z,(i*.83)%Math.PI,1])}
+ const logs=[];for(let i=0;i<9;i++){const x=-17+(i*7.3)%31,z=-14+(i*11.7)%27;if(Math.abs(x+3)<4&&Math.abs(z+5)<4||off(x,z,1.2))continue;logs.push([x,0,z,(i*.83)%Math.PI,1])}
  scene.add(scatterMerged(i=>makeLog(i+1,1.8+(i%3)*.4),logs));
- const mush=[];for(let i=0;i<26;i++){const x=Math.sin(i*8.7)*19,z=Math.cos(i*6.1)*18;if(x>14)continue;mush.push([x,0,z,i,1.2])}
+ const mush=[];for(let i=0;i<26;i++){const x=Math.sin(i*8.7)*19,z=Math.cos(i*6.1)*18;if(x>14||off(x,z))continue;mush.push([x,0,z,i,1.2])}
  scene.add(scatterMerged(i=>makeMushroom(i),mush));
- const ferns=[];for(let i=0;i<Math.round(60*F);i++){const x=Math.sin(i*13.1)*20,z=Math.cos(i*5.7)*18;if(x>14)continue;ferns.push([x,0,z,i,.8+(i%3)*.3])}
+ const ferns=[];for(let i=0;i<Math.round(60*F);i++){const x=Math.sin(i*13.1)*20,z=Math.cos(i*5.7)*18;if(x>14||off(x,z,.4))continue;ferns.push([x,0,z,i,.8+(i%3)*.3])}
  scene.add(scatterMerged(i=>makeFern(i),ferns));
- const reeds=[];for(let i=0;i<34;i++){const z=-17+i*1.02;for(const side of [-1,1])reeds.push([7+side*(2.7+(i%3)*.25)+z*.0,0,z,i,1])}
+ const reeds=[];for(let i=0;i<34;i++){const z=-17+i*1.02;if(bridges(z)||i%4===3)continue;for(const side of [-1,1])reeds.push([creekX(z)+side*(2.45+(i%3)*.3),0,z,i,.85])}
  scene.add(scatterMerged(i=>makeReeds(i,5),reeds));
+ // moss mounds bank up against the trees and the reserve's edge
+ const mounds=[],mr=rng(33);for(const [x,z,s] of treeAt.map(t=>[t.x,t.z,t.s]).concat([[-10,1,1.5],[-15,-13,1.25],[-3,-5,2]]))for(let k=0;k<2;k++){const a=mr()*6.28,d=s*(1.1+mr()*.7),mx=x+Math.cos(a)*d,mz=z+Math.sin(a)*d;if(!off(mx,mz,.9)&&!bad(mx,mz))mounds.push([mx,-.05,mz,mr()*6,.6+mr()*.7])}
+ for(let i=0;i<Math.round(26*F);i++){const a=i/26/F*6.28,mx=-4+Math.cos(a)*(19+mr()*4),mz=Math.sin(a)*(19+mr()*4);if(mx<13&&!off(mx,mz,1.4)&&!bad(mx,mz))mounds.push([mx,-.1,mz,mr()*6,1.2+mr()*1.3])}
+ scene.add(scatterMerged(i=>makeMound(i+1),mounds));
  // berry thicket, boardwalk, sedge
  const bushes=[];for(let i=0;i<7;i++)bushes.push([13+(i%3)*1.15,0,-9+Math.floor(i/3)*1.25,i,1.1]);scene.add(scatterMerged(i=>makeBush(i,{berries:true}),bushes));
  const bw=makeBoardwalk(9,1.65);bw.position.set(8,.12,10);bw.rotation.y=-.12;scene.add(bw);
@@ -65,13 +73,14 @@ export function buildWorldArt(scene,{tier}={}){
 
  // ----- grass and flowers (instanced, wind-animated) -----
  const gp=[];const gr=rng(4);
- const bad=(x,z)=>(x>-24&&x<-16&&z>3&&z<13)||(x>-16&&x<-8&&z>3&&z<11)||(x>-26&&x<-16&&z>1.5&&z<8.5)||(x>-26&&x<-16&&z>-11&&z<-3)||(x>4&&x<10&&Math.abs(z)<20);
- for(let i=0;i<Math.round(5200*G);i++){const x=-30+gr()*46,z=-22+gr()*46;if(bad(x,z))continue;gp.push([x,0,z])}
- art.grass=makeGrass(gp,{palette:['#4b7a35','#8bb852']});scene.add(art.grass);
+ for(let i=0;i<Math.round(3400*G);i++){const x=-30+gr()*46,z=-22+gr()*46;if(bad(x,z)||off(x,z))continue;gp.push([x,0,z])}
+ art.grass=makeGrass(gp,{palette:['#56713f','#93a058']});scene.add(art.grass);
  const wet=(x,z)=>[[31,7,4.7,3.4],[25.5,8.2,2.6,1.9],[38,-10,5.8,4.2],[37,10,3.4,2.7]].some(([cx,cz,rx,rz])=>((x-cx)/rx)**2+((z-cz)/rz)**2<1);
- const sp2=[];for(let i=0;i<Math.round(4200*G);i++){const x=16+gr()*28,z=-20+gr()*40;if(wet(x,z))continue;sp2.push([x,0,z])}
- art.savannaGrass=makeGrass(sp2,{palette:['#b89a4e','#e6d283'],height:.85});scene.add(art.savannaGrass);
- const fp=[];for(let i=0;i<Math.round(220*G);i++){fp.push([-16+gr()*14,0,-13+gr()*26])}
+ const sp2=[];for(let i=0;i<Math.round(3600*G);i++){const x=16+gr()*28,z=-20+gr()*40;if(wet(x,z)||onPath(x,z,.1))continue;sp2.push([x,0,z])}
+ art.savannaGrass=makeGrass(sp2,{palette:['#a88f4e','#d6c07c'],height:.85});scene.add(art.savannaGrass);
+ const fp=[];for(let i=0;i<Math.round(300*G);i++){const x=-16+gr()*30,z=-14+gr()*28;if(!bad(x,z)&&!off(x,z,.1))fp.push([x,0,z])}
+ const cp=[];for(let i=0;i<Math.round(1000*G);i++){const x=-24+gr()*38,z=-20+gr()*40;if(!bad(x,z)&&!off(x,z,.3))cp.push([x,z])}
+ art.cushions=makeCushions(cp);scene.add(art.cushions);art.pebbles=buildPebbles();scene.add(art.pebbles);
  art.flowers=makeFlowers(fp);scene.add(art.flowers);
 
  // ----- conservation projects (hidden until commissioned) -----
@@ -85,7 +94,7 @@ export function buildWorldArt(scene,{tier}={}){
  // ----- savanna -----
  buildSavannaArt(scene);
  buildSavannaDetail(scene,art,{F,G});
- const movers=new Set([art.ground,art.creek,art.grass,art.savannaGrass,art.flowers,art.sky.dome,art.nestBoxes,art.cameraTraps,art.willow,art.highland,art.wetland,art.meadow,...(art.ripples||[])]);
+ const movers=new Set([art.ground,art.creek,art.grass,art.savannaGrass,art.flowers,art.cushions,art.pebbles,art.sky.dome,art.nestBoxes,art.cameraTraps,art.willow,art.highland,art.wetland,art.meadow,...(art.ripples||[])]);
  art.batch=batchStatic(scene,scene.children.filter(o=>!movers.has(o)&&!o.isLight));
 
  // ----- ambient life: butterflies, fireflies, rain -----

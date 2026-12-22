@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import { lamp } from './structures.js';
 import { canPaint } from './paint.js';
+import { pathEdge } from './paths.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// Stop-motion set dressing: soft violet contact shadows under every creature and person (so they sit on the set even
+// Stop-motion set dressing: soft contact shadows under every creature and person (so they sit on the set even
 // on phones with real shadows switched off), and clay lanterns along the trails that glow at dusk and night.
 function blobTexture(){
   if(!canPaint)return null;
   const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
-  const gr=g.createRadialGradient(32,32,2,32,32,31);gr.addColorStop(0,'rgba(40,20,64,.62)');gr.addColorStop(.55,'rgba(40,20,64,.32)');gr.addColorStop(1,'rgba(40,20,64,0)');
-  g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);
+  const gr=g.createRadialGradient(32,32,2,32,32,31);gr.addColorStop(0,'rgba(34,28,30,.6)');gr.addColorStop(.55,'rgba(34,28,30,.3)');gr.addColorStop(1,'rgba(34,28,30,0)');
+  g.fillStyle=gr;g.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 export function createContactShadows(scene,max=96){
   const geo=new THREE.PlaneGeometry(1,1);geo.rotateX(-Math.PI/2);
@@ -33,7 +34,7 @@ export function createContactShadows(scene,max=96){
   return {mesh,update};
 }
 
-// Clay lantern posts: a crooked post, a clay cage and a glowing core that shares the building-window lamp material
+// Clay lanterns: a stout turned post, a barred cage under a pagoda cap with a curl on top, and a glowing core that shares the building-window lamp material
 // (so world.setEnvironment switches them on at dusk), plus a soft additive halo.
 const LANTERNS=[[17.6,2.4],[20.8,3.6],[23.6,4.9],[28.4,10.2],[28.8,4.2],[31.8,2.4],[24.6,-3.6],[21.6,-1.4],[22.6,10.6],[34.6,0.4],[37.2,-4.2],[19.4,6.2],[-14,9.4],[-17.6,5.6],[-9.6,4.6],[-4.6,3.2],[2.6,4.6],[9.2,8.8]];
 function haloTexture(){
@@ -43,21 +44,24 @@ function haloTexture(){
 }
 export function buildLanterns(scene){
   const group=new THREE.Group();group.name='lanterns';
-  const wood=[],cage=[],cores=[];
-  for(const [x,z] of LANTERNS){
-    const lean=(Math.sin(x*3.1+z)*.06);
-    const post=new THREE.CylinderGeometry(.05,.075,1.5,7);post.translate(0,.75,0);post.rotateZ(lean);post.translate(x,0,z);wood.push(post);
-    const arm=new THREE.CylinderGeometry(.03,.03,.34,6);arm.rotateZ(Math.PI/2);arm.translate(x+.14,1.46,z);wood.push(arm);
-    const top=new THREE.ConeGeometry(.16,.14,8);top.translate(x+.3,1.43,z);cage.push(top);
-    const core=new THREE.IcosahedronGeometry(.11,1);core.translate(x+.3,1.26,z);cores.push(core);
+  const clay=[],cores=[],spots=[];
+  for(let [x,z] of LANTERNS){
+    // stand beside the path, never on it
+    for(let i=0;i<8&&pathEdge(x,z)<.45;i++){const e=.2,gx=pathEdge(x+e,z)-pathEdge(x-e,z),gz=pathEdge(x,z+e)-pathEdge(x,z-e),l=Math.hypot(gx,gz)||1;x+=gx/l*.25;z+=gz/l*.25}
+    spots.push([x,z]);
+    const put=(g,y,ox=0,oz=0)=>{g.translate(x+ox,y,z+oz);clay.push(g)};
+    put(new THREE.LatheGeometry([[0,0],[.2,0],[.21,.07],[.13,.13],[.1,.4],[.115,.62],[.19,.68],[.19,.75],[.1,.79],[0,.79]].map(p=>new THREE.Vector2(...p)),9),0);
+    for(let i=0;i<6;i++){const a=i/6*Math.PI*2;put(new THREE.CylinderGeometry(.016,.018,.34,4),.95,Math.cos(a)*.145,Math.sin(a)*.145)}
+    put(new THREE.LatheGeometry([[0,.0],[.27,-.02],[.28,.03],[.17,.12],[.08,.2],[.075,.25],[.03,.28],[0,.28]].map(p=>new THREE.Vector2(...p)),10),1.12);
+    const curl=new THREE.TorusGeometry(.055,.02,5,9,4.6);curl.rotateY(x*2.1);put(curl,1.45);
+    const core=new THREE.CylinderGeometry(.105,.115,.32,8);core.translate(x,.95,z);cores.push(core);
   }
   const strip=g=>{g.deleteAttribute('uv');return g.index?g.toNonIndexed():g};
-  const woodM=new THREE.Mesh(mergeGeometries(wood.map(strip)),new THREE.MeshStandardMaterial({color:'#6a4a32',roughness:.9}));woodM.castShadow=true;
-  const cageM=new THREE.Mesh(mergeGeometries(cage.map(strip)),new THREE.MeshStandardMaterial({color:'#3e3a52',roughness:.7}));
+  const post=new THREE.Mesh(mergeGeometries(clay.map(strip)),new THREE.MeshStandardMaterial({color:'#8a5138',roughness:.9}));post.castShadow=true;
   const coreM=new THREE.Mesh(mergeGeometries(cores.map(strip)),lamp.mat);coreM.userData.noClay=true;
-  group.add(woodM,cageM,coreM);
+  group.add(post,coreM);
   const halos=new THREE.Group();const hmat=new THREE.SpriteMaterial({map:haloTexture(),color:'#ffd9a0',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
-  for(const [x,z] of LANTERNS){const sp=new THREE.Sprite(hmat);sp.position.set(x+.3,1.26,z);sp.scale.setScalar(1.7);halos.add(sp)}
+  for(const [x,z] of spots){const sp=new THREE.Sprite(hmat);sp.position.set(x,.95,z);sp.scale.setScalar(1.9);halos.add(sp)}
   halos.visible=false;group.add(halos);scene.add(group);
-  return {group,halos,setNight(on){halos.visible=!!on},positions:LANTERNS};
+  return {group,halos,setNight(on){halos.visible=!!on},positions:spots};
 }

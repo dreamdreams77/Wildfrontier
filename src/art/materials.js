@@ -4,8 +4,6 @@ import {
   bodyTexture,
   furTexture,
   barkTexture,
-  leafTexture,
-  groundTexture,
   rockTexture,
   plankTexture,
   thatchTexture,
@@ -180,11 +178,7 @@ export const mats = {
       vertexColors: true,
       roughness: 0.84,
       metalness: 0,
-      map: canPaint ? setupTexture(leafTexture()) : null,
       side: THREE.DoubleSide,
-      sheen: 0.12,
-      sheenRoughness: 0.9,
-      sheenColor: new THREE.Color('#bcd6a2'),
       envMapIntensity: 0.45
     });
     return addWind(material, { amp: 0.075, freq: 1.45, heightRef: 5 });
@@ -195,7 +189,6 @@ export const mats = {
       vertexColors: true,
       roughness: 0.91,
       metalness: 0,
-      map: canPaint ? setupTexture(leafTexture('#8a9a4a')) : null,
       side: THREE.DoubleSide,
       envMapIntensity: 0.32
     });
