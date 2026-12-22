@@ -240,7 +240,7 @@ export function mountSanctuaryUI({files,sanct,ops,mgmt,release,social,stories,se
   else if(a==='import'){const r=sanct.importFounder(pairKind,t.dataset.sex);run(r)}
   else if(a==='transfer')run(sanct.transferOut(id));
   else if(a==='open'){close();focusAnimal(id);openRecord(id)}
-  else if(a==='travel'){world.ranger.position.set(15,0,2);world.focus(24,0);close();toast('You are at the safari gate. Walk in with WASD or the joystick.')}
+  else if(a==='travel'){world.placeRanger(15,2);world.focus(24,0);close();toast('You are at the safari gate. Walk in with WASD or the joystick.')}
   else if(a==='savefile')files.exportGame();
   else if(a==='loadfile')files.importGame();
   else if(a==='reset'){if(confirm('Start a new sanctuary? Your safari and woodland progress will be erased. The journal is kept.'))files.newGame()}

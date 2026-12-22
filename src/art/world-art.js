@@ -5,7 +5,7 @@ import { makeCabin, makeRecoveryYard, makeClinic, makeResearchLodge, makeSafariG
 import { blobGeo } from './meshkit.js';
 import { wind } from './materials.js';
 import { onPath, creekDist, buildPebbles } from './paths.js';
-import { creekX } from './kenney-layout.js';
+import { CREEK, creekX, fallsLayout } from './kenney-layout.js';
 import { rng } from './noise.js';
 import { buildSavannaDetail } from './detail.js';
 import { createAtmosphere } from './atmosphere.js';
@@ -14,10 +14,11 @@ import { buildClayDiorama } from './claydiorama.js';
 import { batchStatic } from './batch.js';
 import { mats } from './materials.js';
 import { lamp } from './structures.js';
+import { clearSolids, addSolid, addWall, addRoom } from '../solids.js';
 
 // Lays out the whole reserve: woodland, creek, savanna and every building, using the coordinates the game logic expects.
 export function buildWorldArt(scene,{tier}={}){
- const art={};const F=tier.foliage,G=tier.grass;
+ clearSolids();const art={};const F=tier.foliage,G=tier.grass;
  for(const m of [mats.leaf(),mats.leafDry(),lamp.mat])m.userData.live=true;   // recoloured at runtime
  art.ground=buildGround(scene,{tier});
  art.sky=buildSky(scene);
@@ -37,15 +38,15 @@ export function buildWorldArt(scene,{tier}={}){
  const treeAt=[];
  for(let i=0;i<22;i++){const x=-19+(i%6)*7.3,z=-18+Math.floor(i/6)*11.5;if(Math.abs(x)<7&&Math.abs(z)<9||off(x,z,1)||bad(x,z))continue;treeAt.push({x,z,s:.8+(i%4)*.17,seed:i,pine:z<-9&&i%2===0})}
  for(const t of treeAt){if(Math.hypot(t.x-1.1,t.z+20.4)<7)continue;   // keep the waterfall clear
-  const tr=t.pine?makePine(t.seed,t.s*1.15):makeOak(t.seed,{scale:t.s,detail:F>.7?1:.6});tr.position.set(t.x,0,t.z);tr.rotation.y=t.seed;scene.add(tr)}
- for(const [x,z,s,seed] of [[-10,1,1.5,4],[12,-8,1.35,2],[-15,-13,1.25,8]]){const t=makeOak(seed,{scale:s});t.position.set(x,0,z);scene.add(t)}
- const oak=makeOak(11,{scale:2.0});oak.position.set(-3,0,-5);scene.add(oak);art.oak=oak;
+  const tr=t.pine?makePine(t.seed,t.s*1.15):makeOak(t.seed,{scale:t.s,detail:F>.7?1:.6});tr.position.set(t.x,0,t.z);tr.rotation.y=t.seed;scene.add(tr);addSolid(t.x,t.z,t.s*(t.pine?.38:.5))}
+ for(const [x,z,s,seed] of [[-10,1,1.5,4],[12,-8,1.35,2],[-15,-13,1.25,8]]){const t=makeOak(seed,{scale:s});t.position.set(x,0,z);scene.add(t);addSolid(x,z,.5*s)}
+ const oak=makeOak(11,{scale:2.0});oak.position.set(-3,0,-5);scene.add(oak);art.oak=oak;addSolid(-3,-5,1);
  // framing forest around the reserve, merged into a few meshes
  const frame=[];const fr=rng(21);
- for(let i=0;i<Math.round(46*F);i++){const a=fr()*Math.PI*2;const ex=Math.cos(a),ez=Math.sin(a);const x=9+ex*(38+fr()*7)*(Math.abs(ex)>.7?1.2:1),z=ez*(25+fr()*6);if(x>14&&x<44&&Math.abs(z)<24)continue;frame.push([x,0,z,fr()*6,.9+fr()*.9])}
+ for(let i=0;i<Math.round(46*F);i++){const a=fr()*Math.PI*2;const ex=Math.cos(a),ez=Math.sin(a);const x=9+ex*(38+fr()*7)*(Math.abs(ex)>.7?1.2:1),z=ez*(25+fr()*6);if(x>14&&x<44&&Math.abs(z)<24)continue;frame.push([x,0,z,fr()*6,.9+fr()*.9]);const [fx,,fz,,fs]=frame.at(-1);addSolid(fx,fz,.45*fs)}
  scene.add(scatterMerged(i=>i%3?makePine(i,1.2+(i%5)*.12):makeOak(i+50,{scale:1,detail:.4}),frame));
  // ----- rocks, logs, mushrooms, ferns -----
- const rocks=[];for(let i=0;i<24;i++){const x=Math.sin(i*7.2)*17,z=Math.cos(i*4.8)*16;if(x>14||off(x,z,.6))continue;rocks.push([x,0,z,i,.35+(i%3)*.25])}
+ const rocks=[];for(let i=0;i<24;i++){const x=Math.sin(i*7.2)*17,z=Math.cos(i*4.8)*16;if(x>14||off(x,z,.6))continue;rocks.push([x,0,z,i,.35+(i%3)*.25]);if(i%3)addSolid(x,z,.35+(i%3)*.25)}
  scene.add(scatterMerged(i=>makeRock(i+3,{size:1}),rocks));
  const logs=[];for(let i=0;i<9;i++){const x=-17+(i*7.3)%31,z=-14+(i*11.7)%27;if(Math.abs(x+3)<4&&Math.abs(z+5)<4||off(x,z,1.2))continue;logs.push([x,0,z,(i*.83)%Math.PI,1])}
  scene.add(scatterMerged(i=>makeLog(i+1,1.8+(i%3)*.4),logs));
@@ -63,12 +64,14 @@ export function buildWorldArt(scene,{tier}={}){
  const bushes=[];for(let i=0;i<7;i++)bushes.push([13+(i%3)*1.15,0,-9+Math.floor(i/3)*1.25,i,1.1]);scene.add(scatterMerged(i=>makeBush(i,{berries:true}),bushes));
  const bw=makeBoardwalk(9,1.65);bw.position.set(8,.12,10);bw.rotation.y=-.12;scene.add(bw);
  // trough, signpost
- const tr=makeTrough();tr.position.set(9,0,4);scene.add(tr);const sp=makeSignpost();sp.position.set(-5,0,4);scene.add(sp);
+ const tr=makeTrough();tr.position.set(9,0,4);scene.add(tr);addWall(8.4,4,9.6,4,.33);const sp=makeSignpost();sp.position.set(-5,0,4);scene.add(sp);addSolid(-5,4,.12);
  // ----- buildings -----
  const cabin=makeCabin();cabin.position.set(-19,0,10);scene.add(cabin);
  const yard=makeRecoveryYard();yard.position.set(-12,0,7);scene.add(yard);
  const clinic=makeClinic();clinic.position.set(-21,0,5);scene.add(clinic);
  const lodge=makeResearchLodge();lodge.position.set(-21,0,-7);scene.add(lodge);
+ addRoom(-19,10,3.4,2.8);addRoom(-21,5,9,7,3.9);addRoom(-21,-7,9,7.4,3.9);addRoom(-12,7,6.8,5.4,0,.1);
+ const falls=fallsLayout(),fc=Math.cos(CREEK.angle),fs=Math.sin(CREEK.angle);addSolid(falls.origin.x+falls.pool.z*fs,falls.origin.z+falls.pool.z*fc,falls.pool.r);   // plunge pool
  art.buildings={cabin,yard,clinic,lodge};
 
  // ----- grass and flowers (instanced, wind-animated) -----
@@ -87,8 +90,8 @@ export function buildWorldArt(scene,{tier}={}){
  art.nestBoxes=new THREE.Group();for(const x of [-8,-2,5]){const n=makeNestBox();n.position.set(x,0,-9+(x%3));art.nestBoxes.add(n)}art.nestBoxes.visible=false;scene.add(art.nestBoxes);
  art.cameraTraps=new THREE.Group();for(const [x,z] of [[-16,-7],[-13,-10],[-19,-3]]){const c=makeCameraTrap();c.position.set(x,0,z);art.cameraTraps.add(c)}art.cameraTraps.visible=false;scene.add(art.cameraTraps);
  art.willow=new THREE.Group();for(let i=0;i<9;i++){const w=makeWillow(i);w.position.set(4.4+(i%3)*.48,.05,7+Math.floor(i/3)*1.25);art.willow.add(w)}art.willow.visible=false;scene.add(art.willow);
- art.highland=makeHighlandReserve();art.highland.position.set(15,0,-13);art.highland.visible=false;scene.add(art.highland);
- art.wetland=makeWetland();art.wetland.position.set(-14,0,-11);art.wetland.visible=false;scene.add(art.wetland);
+ art.highland=makeHighlandReserve();art.highland.position.set(15,0,-13);art.highland.visible=false;scene.add(art.highland);{const on=()=>art.highland.visible;addSolid(17.4,-10.7,1.9,on);for(let i=0;i<8;i++)addSolid(12+(i%4)*1.8+(i>3?1:0),-14.8-Math.floor(i/4)*1.5,1.2+(i%3)*.25,on)}
+ art.wetland=makeWetland();art.wetland.position.set(-14,0,-11);art.wetland.visible=false;scene.add(art.wetland);addSolid(-14,-11,2.3,()=>art.wetland.visible);
  art.meadow=makeMeadowPatch();art.meadow.position.set(-12,0,-2);art.meadow.visible=false;scene.add(art.meadow);
 
  // ----- savanna -----
@@ -127,13 +130,13 @@ export function buildWorldArt(scene,{tier}={}){
 function buildSavannaArt(scene){
  // kopje
  const kop=[[0,0,0,1.5],[1.8,0,.8,1.1],[-1.6,0,.6,1.15],[.4,1.1,-.2,1.0],[-.3,0,-1.7,.9],[1.4,0,-1.2,.85]];
- for(const [x,y,z,s] of kop){const r=makeRock(Math.round(x*10+z),{size:s*1.2,mossy:false});r.position.set(24+x,y,-9.5+z);r.scale.y=1.25;scene.add(r)}
+ for(const [x,y,z,s] of kop){const r=makeRock(Math.round(x*10+z),{size:s*1.2,mossy:false});r.position.set(24+x,y,-9.5+z);r.scale.y=1.25;scene.add(r);if(!y)addSolid(24+x,-9.5+z,s*1.2)}
  // acacias + baobab
  const acs=[[28,3,1.0],[33.5,-3.5,1.15],[27,-3,.9],[35.5,3,1.0],[30,-12,.85],[40,2,1.05],[34,-6.5,.8],[22,-1,.95],[39,13,.9],[29,13,.85]];
- for(const [x,z,s] of acs){const a=makeAcacia(Math.round(x*3+z),s);a.position.set(x,0,z);a.rotation.y=x;scene.add(a)}
- const bao=makeBaobab(1);bao.position.set(40,0,-3);scene.add(bao);
+ for(const [x,z,s] of acs){const a=makeAcacia(Math.round(x*3+z),s);a.position.set(x,0,z);a.rotation.y=x;scene.add(a);addSolid(x,z,.33*s)}
+ const bao=makeBaobab(1);bao.position.set(40,0,-3);scene.add(bao);addSolid(40,-3,1.4);
  // bamboo thicket for the tigers
- for(let i=0;i<6;i++){const b=makeBamboo(i+3,1);const a=i*2.399;b.position.set(21+Math.cos(a)*(1+((i*37)%10)*.2),0,12.5+Math.sin(a)*(.8+((i*13)%10)*.14));scene.add(b)}
+ for(let i=0;i<6;i++){const b=makeBamboo(i+3,1);const a=i*2.399;b.position.set(21+Math.cos(a)*(1+((i*37)%10)*.2),0,12.5+Math.sin(a)*(.8+((i*13)%10)*.14));scene.add(b);addSolid(b.position.x,b.position.z,.42)}
  // water: waterhole, bamboo pool, soda lake, wallow
  const wh=makeWaterDisc(3.3,{sx:1.25,sz:.9});wh.position.set(31,.085,7);scene.add(wh);
  const whm=new THREE.Mesh(new THREE.CircleGeometry(3.9,36),new THREE.MeshStandardMaterial({color:'#8a6e48',roughness:1}));whm.rotation.x=-Math.PI/2;whm.scale.set(1.25,.9,1);whm.position.set(31,.07,7);whm.receiveShadow=true;scene.add(whm);
@@ -141,10 +144,12 @@ function buildSavannaArt(scene){
  const lakeRim=new THREE.Mesh(new THREE.CircleGeometry(4.8,36),new THREE.MeshStandardMaterial({color:'#c4a6a4',roughness:1}));lakeRim.rotation.x=-Math.PI/2;lakeRim.scale.set(1.2,.85,1);lakeRim.position.set(38,.065,-10);lakeRim.receiveShadow=true;scene.add(lakeRim);
  const lake=makeWaterDisc(4.1,{color:'#d4a0b4',sx:1.2,sz:.85});lake.position.set(38,.085,-10);scene.add(lake);
  const wm=new THREE.Mesh(new THREE.CircleGeometry(2.6,28),new THREE.MeshStandardMaterial({color:'#5a4634',roughness:.5}));wm.rotation.x=-Math.PI/2;wm.scale.set(1.2,.9,1);wm.position.set(37,.07,10);scene.add(wm);
+ // pools lie east-west, the lake and the wallow too
+ addWall(29.9,7,32.1,7,2.7);addWall(24.9,8.2,26.1,8.2,1.2);addWall(36.4,-10,39.6,-10,3.2);
  // gate, deck, boardwalk
- const gate=makeSafariGate();gate.position.set(17,0,0);scene.add(gate);
- const deck=makeDeck();deck.position.set(26,0,5);scene.add(deck);
+ const gate=makeSafariGate();gate.position.set(17,0,0);scene.add(gate);for(const s of [-1,1]){addSolid(17,s*2.6,.4);addWall(17,s*2.6,17,s*20.2,.12)}
+ const deck=makeDeck();deck.position.set(26,0,5);scene.add(deck);addWall(24.9,4.8,27.1,4.8,1.15);
  const bw=makeBoardwalk(10,1.8);bw.position.set(18,.08,.2);bw.rotation.y=-.12+Math.PI/2*0+0;bw.scale.set(1,1,1.0);scene.add(bw);
  // termite mounds and boulders
- const bold=[];for(let i=0;i<14;i++)bold.push([17+((i*23.7)%26),0,-15+((i*17.3)%32),i,.4+(i%3)*.2]);scene.add(scatterMerged(i=>makeRock(i+60,{size:1,mossy:false}),bold));
+ const bold=[];for(let i=0;i<14;i++){bold.push([17+((i*23.7)%26),0,-15+((i*17.3)%32),i,.4+(i%3)*.2]);if(i%3)addSolid(bold.at(-1)[0],bold.at(-1)[2],.4+(i%3)*.2)}scene.add(scatterMerged(i=>makeRock(i+60,{size:1,mossy:false}),bold));
 }

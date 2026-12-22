@@ -80,7 +80,7 @@ export function mountExploreUI({sim,sanct,journal,world,toast,afterChange,saveJo
   if(t.id==='closeExplore'){close();return}
   if(t.dataset.j==='open'){openKind=t.dataset.kind;render();return}
   if(t.dataset.j==='back'){openKind=null;render();return}
-  if(t.dataset.m==='go'){const l=LANDMARKS.find(x=>x.id===t.dataset.id);if(l){world.ranger.position.set(l.x-1.5,0,l.z+1.5);world.focus(l.x,l.z);close();toast('Travelled to '+l.label+'.')}}
+  if(t.dataset.m==='go'){const l=LANDMARKS.find(x=>x.id===t.dataset.id);if(l){world.placeRanger(l.x-1.5,l.z+1.5);world.focus(l.x,l.z);close();toast('Travelled to '+l.label+'.')}}
  }
 
  // ---- photo camera ----
