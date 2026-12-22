@@ -32,3 +32,27 @@ export function stuck(w, target, d, dt, wait = 1.4) {
 export function hop(list, x, z) {
   let up = 0; for (const o of list) { const d = Math.max(0, clearance(o, x, z).gap + PERSON_R); if (d < .9) up = Math.max(up, 1 - (d / .9) ** 2); } return up;
 }
+
+// ---- short flights ----
+export const FLIGHT = { near: 2.2, far: 6.5, high: 1.5, speed: 2.4 };
+// Somewhere near `home` a bird can fly to in a straight line, with room for its wings all the way; null if there is none.
+// `away` is something to get away from, `taken` are bodies it must not come down on.
+export function planFlight(from, home, list, { wing = 1.3, away = null, taken = [], ok = () => true, rng = Math.random, tries = 14 } = {}) {
+  const near = nearby(list, from.x, from.z, wing, FLIGHT.far + 1), open = (l, x, z) => l.every(o => clearance(o, x, z).gap >= 0);
+  const crowd = taken.map(o => ({ ...o, r: o.r + .5 })); let best = null, score = -Infinity;
+  for (let i = 0; i < tries; i++) {
+    const a = rng() * Math.PI * 2, d = FLIGHT.near + rng() * (FLIGHT.far - FLIGHT.near), x = from.x + Math.cos(a) * d, z = from.z + Math.sin(a) * d;
+    if (!ok(x, z) || !open(near, x, z) || !open(crowd, x, z)) continue;
+    let free = true; for (let s = .4; s < d && free; s += .3) free = open(near, from.x + Math.cos(a) * s, from.z + Math.sin(a) * s);
+    if (!free) continue;
+    const v = (away ? Math.hypot(x - away.x, z - away.z) : 0) - Math.max(0, Math.hypot(x - home.x, z - home.z) - 4) + rng() * 2;
+    if (v > score) { score = v; best = { x0: from.x, z0: from.z, x, z, len: d, t: 0, time: d / FLIGHT.speed + .8 }; }
+  }
+  return best;
+}
+// Where the bird is `dt` later: off gently, a smooth arc, down gently. True once it has landed.
+export function fly(f, p, dt) {
+  f.t = Math.min(f.time, f.t + dt); const k = f.t / f.time, e = k * k * (3 - 2 * k);
+  p.x = f.x0 + (f.x - f.x0) * e; p.z = f.z0 + (f.z - f.z0) * e; p.y = Math.sin(Math.PI * k) ** 1.3 * FLIGHT.high * Math.min(1, .5 + f.len / 8);
+  return f.t >= f.time;
+}

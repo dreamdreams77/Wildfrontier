@@ -151,6 +151,7 @@ function buildTurtle(kind,spec){
 // ---------------------------------------------------------------------------------------------------------------------
 // Animation controllers: procedural gaits layered with breathing, head/ear/tail life and pose blends.
 const damp=(cur,target,rate,dt)=>cur+(target-cur)*(1-Math.exp(-rate*dt));
+const _twist=new THREE.Quaternion(),_alongZ=new THREE.Vector3(0,0,1),_acrossX=new THREE.Vector3();
 function makeController(root,spec,info){
  const B=n=>root.getObjectByName(n);
  const eyes=[B('eyeL'),B('eyeR')].filter(Boolean);
@@ -227,16 +228,19 @@ function makeController(root,spec,info){
     for(let i=0;i<2;i++){const L=legs[i];const p=ph+i*Math.PI,s=Math.sin(p),c=Math.max(0,Math.cos(p));
      let ur=-s*(g.stride||.35)*m*(wader?.9:1),lr=c*(wader?1.5:1.0)*(g.stride||.35)*1.4*m;
      if(g.type==='hop'){ur=-Math.sin(ph)*.6*m;lr=Math.max(0,Math.cos(ph))*.9*m}
-     ur=ur*(1-fl)+(-.2)*fl;lr=lr*(1-fl)+.9*fl;
+     ur=ur*(1-fl)+(wader?1.3:-.2)*fl;lr=lr*(1-fl)+(wader?.18:.9)*fl;   // long legs trail behind in the air
      // sleeping flamingo/heron: stand on one leg
      if(sl>.1&&wader&&i===1){ur=ur*(1-sl)+1.2*sl;lr=lr*(1-sl)+2.2*sl}
-     L.up.rotation.x=ur;L.lo.rotation.x=lr;L.ft.rotation.x=-(ur+lr)*.5}
+     L.up.rotation.x=ur;L.lo.rotation.x=lr;L.ft.rotation.x=-(ur+lr)*.5*(wader?1-fl:1)}
     root.getObjectByName('root').position.y=baseY+(Math.abs(Math.sin(g.type==='hop'?ph:ph*2))*(g.bob||.01)*info.length*m)*(1-fl)-st.swim*spec.body.ry*spec.k*.5+fl*.0;
-    const flap=Math.sin(T*(11+fl*2))*(.9*fl+.06);
-    for(const w of wings){const fold=1-fl;w.s.rotation.z=w.side*(flap*1.1+Math.sin(T*1.1)*.012*fold+(ctx.alert?.12:0));w.s.rotation.y=-w.side*fl*.25;w.w.rotation.z=w.side*(flap*.9*fl+.0)}
+    const beat=Math.sin(T*(wader?7.5:13)),flap=Math.sin(T*(11+fl*2))*.06;
+    // folded wings lie back along the body, upright; in the air they turn flat, swing out to the sides and beat up and down
+    for(const w of wings){const fold=1-fl;w.s.rotation.set(0,-w.side*1.45*fl,w.side*((flap*1.1+Math.sin(T*1.1)*.012+(ctx.alert?.12:0))*fold+(beat*.55+.15)*fl),'ZYX');
+     w.s.quaternion.multiply(_twist.setFromAxisAngle(_alongZ,-w.side*1.5*fl));w.w.quaternion.setFromAxisAngle(_acrossX.set(w.side,0,0),Math.sin(T*(wader?7.5:13)-.8)*.4*fl);
+     w.s.scale.set(1,1+.5*fl,1+.55*fl)}
     const lead=wader?Math.sin(ph*2)*.12*m:Math.sin(ph*2)*.2*m;
-    for(let i=0;i<necks.length;i++){const f=(i+1)/necks.length;necks[i].rotation.x=lead*(i%2?1:-1)*.5+st.graze*.5*f*(wader?.9:.6)+sl*.9*f-st.alert*.08*f;necks[i].rotation.y=Math.sin(T*.5+i*.4)*.12*(1-m)*(1-sl)+sl*.5*f}
-    head.rotation.x=st.graze*.4+sl*.3+Math.sin(T*1.3)*.03+st.groom*(.5+Math.sin(T*9)*.08);head.rotation.y=Math.sin(T*.7)*.25*(1-m)*(1-sl)+st.groom*1.1;
+    for(let i=0;i<necks.length;i++){const f=(i+1)/necks.length;necks[i].rotation.x=lead*(i%2?1:-1)*.5+st.graze*.5*f*(wader?.9:.6)+sl*.9*f-st.alert*.08*f*(1-fl)+(wader?.3*fl:0);necks[i].rotation.y=Math.sin(T*.5+i*.4)*.12*(1-m)*(1-sl)+sl*.5*f}
+    head.rotation.x=(wader?-.85*fl:0)+st.graze*.4+sl*.3+Math.sin(T*1.3)*.03+st.groom*(.5+Math.sin(T*9)*.08);head.rotation.y=Math.sin(T*.7)*.25*(1-m)*(1-sl)+st.groom*1.1;
     if(tail)tail.rotation.x=Math.sin(T*1.8)*.05+(g.cock?-.6:0)+fl*-.2;
     chest.scale.setScalar(1+Math.sin(T*2.4)*.012);
     st.nextBlink-=dt;if(st.nextBlink<=0){st.blink=.12;st.nextBlink=2+Math.random()*4}st.blink=Math.max(0,st.blink-dt);const bs=(st.blink>0||sl>.5)?.1:1;for(const e of eyes)e.scale.y=damp(e.scale.y,bs,40,dt);
