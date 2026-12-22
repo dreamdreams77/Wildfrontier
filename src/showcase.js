@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { makeCreature, creatureKinds } from './art/creature.js';
 import { makeRole, makeVisitor } from './art/human.js';
 import { groundTexture } from './art/paint.js';
-import { makeOak, makePine, makeGrass, makeFern, makeRock, makeLog, makeBush, makeFlowers } from './art/vegetation.js';
+import { cliffGeos, cliffMesh } from './art/cliffs.js';
+import { makeAcacia, makeBaobab, makeOak, makePine, makeGrass, makeFern, makeRock, makeLog, makeBush, makeFlowers } from './art/vegetation.js';
 import { makeBuildModel } from './art/structures.js';
 import { wind } from './art/materials.js';
+import { clayifyTree, updateClay } from './art/clay.js';
 
 // Dev-only art showcase: ?kind=africanLion&sex=male&pose=walk  or  ?grid=1 for every species.
 const q=new URLSearchParams(location.search);
@@ -31,9 +33,14 @@ if(q.get('slice')){
  const fox=makeCreature('fox');fox.position.set(1.6,0,3.6);fox.rotation.y=-.7;scene.add(fox);list.push(fox);fox.userData.slice={moving:false,anim:'forage'};
  const deer=makeCreature('deer');deer.position.set(-6.4,0,-.6);deer.rotation.y=1.2;scene.add(deer);list.push(deer);deer.userData.slice={moving:false,anim:'idle'};
 }
-const kinds=q.get('slice')?[]:q.get('human')?[q.get('human')]:q.get('grid')?creatureKinds():[q.get('kind')||'africanLion'];
-kinds.forEach((k,i)=>{const g=q.get('human')?(q.get('human')==='visitor'?makeVisitor(+q.get('v')||3):makeRole(q.get('human'))):makeCreature(k,{sex:q.get('sex')||'male'});const cols=6;const x=q.get('grid')?(i%cols-2.5)*4.2:0,z=q.get('grid')?Math.floor(i/cols)*4.2-4:0;g.position.set(x,0,z);g.rotation.y=.6;scene.add(g);list.push(g)});
-let yaw=+q.get('yaw')||.9,dist=+q.get('dist')||(q.get('grid')?24:5),height=+q.get('h')||1.3;const tgt=new THREE.Vector3(0,+q.get('ty')||.7,q.get('grid')?-1.2:0);
-function frame(t){const dt=.016;for(const g of list)g.userData.rig.update(dt,g.userData.slice||ctxFor(pose));wind.uTime.value=t*.001;if(!q.get('still'))yaw+=.004;
+// ?set=deer,fox,rabbit lines several species up side by side
+const set=q.get('set')?q.get('set').split(','):null,gap=+q.get('gap')||2.4;
+const kinds=set||(q.get('flora')?[]:q.get('slice')?[]:q.get('human')?[q.get('human')]:q.get('grid')?creatureKinds():[q.get('kind')||'africanLion']);
+kinds.forEach((k,i)=>{const g=q.get('human')?(q.get('human')==='visitor'?makeVisitor(+q.get('v')||3):makeRole(q.get('human'))):makeCreature(k,{sex:q.get('sex')||'male'});const cols=6;const x=set?(i-(set.length-1)/2)*gap:q.get('grid')?(i%cols-2.5)*4.2:0,z=q.get('grid')?Math.floor(i/cols)*4.2-4:0;g.position.set(x,0,z);g.rotation.y=q.get('ry')?+q.get('ry'):.6;scene.add(g);list.push(g)});
+if(q.get('flora'))[makeOak(3),makePine(2),makeAcacia(4),makeAcacia(9),makeBush(2,{berries:true}),cliffMesh(cliffGeos({w:7,d:3,h:3.4,seed:2}))].forEach((o,i)=>{o.position.set((i-2.2)*4.4+(i===5?1.5:0),0,-3);scene.add(o)});
+if(!q.get('raw'))clayifyTree(scene,(o,m)=>({soft:o.isSkinnedMesh?1:.5}));
+let yaw=q.has('yaw')?+q.get('yaw'):.9,dist=+q.get('dist')||(q.get('grid')?24:5),height=+q.get('h')||1.3;for(let i=0;i<(+q.get('warm')||0);i++)for(const g of list)g.userData.rig.update(.1,g.userData.slice||ctxFor(pose));
+const tgt=new THREE.Vector3(0,+q.get('ty')||.7,q.get('grid')?-1.2:0);
+function frame(t){const dt=.016;for(const g of list)g.userData.rig.update(dt,g.userData.slice||ctxFor(pose));wind.uTime.value=t*.001;updateClay(t*.001);if(!q.get('still'))yaw+=.004;
  cam.position.set(tgt.x+Math.sin(yaw)*dist,tgt.y+height,tgt.z+Math.cos(yaw)*dist);cam.lookAt(tgt);r.render(scene,cam);window.__frames=(window.__frames||0)+1;requestAnimationFrame(frame)}
 frame();

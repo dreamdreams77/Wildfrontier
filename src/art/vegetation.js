@@ -26,8 +26,8 @@ export function makeOak(seed=1,{season='Spring',scale=1,detail=1}={}){
  for(let i=0;i<ROOTS;i++){const a=i/ROOTS*Math.PI*2+r()*.5,reach=.55+r()*.45;
   trunk.push(loft([{p:[Math.cos(a)*.15,.5,Math.sin(a)*.15],rx:.1},{p:[Math.cos(a)*reach*.6,.12,Math.sin(a)*reach*.6],rx:.08},{p:[Math.cos(a)*reach*1.1,0,Math.sin(a)*reach*1.1],rx:.04}],{radial:8,rings:8,cap0:1,cap1:1,color:barkColor}))}
  const crownC=[lean*1.1,h,0];
- const seasonal={Spring:['#4f7a3c','#8bb457'],Summer:['#3f6a35','#78a24a'],Autumn:['#9a6a2a','#d9a038'],Winter:['#5d6d58','#8a9a84']}[season]||['#4f7a3c','#8bb457'];
- const lo=mixc(C(seasonal[0]),[1,1,1],.12),hi=mixc(C(seasonal[1]),[1,1,1],.1);
+ const seasonal={Spring:['#5f8a48','#b4d878'],Summer:['#527d42','#a0c868'],Autumn:['#9a6a2a','#d9a038'],Winter:['#5d6d58','#8a9a84']}[season]||['#5f8a48','#b4d878'];
+ const lo=C(seasonal[0]).map(c=>c*1.35),hi=C(seasonal[1]).map(c=>c*1.45);
  const nb=(hiD?5:4)+((r()*3)|0);
  for(let i=0;i<nb;i++){
   const a=i/nb*Math.PI*2+r()*.6,reach=.9+r()*.9,by=h*(.58+r()*.28),bx=crownC[0]+Math.cos(a)*reach*.5,bz=Math.sin(a)*reach*.5;
@@ -42,33 +42,41 @@ export function makeOak(seed=1,{season='Spring',scale=1,detail=1}={}){
 export function makePine(seed=1,scale=1){
  const r=rng(seed*53+7);const g=new THREE.Group();const h=4+r()*1.8;
  const trunk=loft([{p:[0,0,0],rx:.34},{p:[0,h*.4,0],rx:.2},{p:[0,h,0],rx:.06}],{radial:10,rings:20,cap0:1,cap1:2,color:barkColor});
- const tiers=[];
- for(let i=0;i<6;i++){const y=h*(.22+i*.13),rad=(1.25-i*.17)*(.9+r()*.2);
-  const prof=[[0,0],[rad,-.05],[rad*.9,-.2],[rad*.55,.2],[rad*.62,.1],[0,.75]];
-  const cone=lathe(prof.map(([a,b])=>[a,b*(1.2-i*.1)]),{seg:11,color:()=>[1,1,1]});
-  const p=cone.attributes.position;const col=[];for(let j=0;j<p.count;j++){const x=p.getX(j),yy=p.getY(j),z=p.getZ(j);const n=(Math.sin(x*9+i)+Math.cos(z*8+i*2))*.04*rad;p.setXYZ(j,x+n,yy,z+n);const t=Math.min(1,Math.max(0,(yy+.2)/1));col.push(...mixc(C('#1f4a2e'),C('#4d8a4f'),t*.8+.1*r()))}
-  cone.setAttribute('color',new THREE.Float32BufferAttribute(col,3));cone.computeVertexNormals();tiers.push(xform(cone,{pos:[0,y,0],rot:[0,r()*6,0]}))}
+ const tiers=[],lo=C('#3f7a52').map(c=>c*1.3),hi=C('#a9cf86').map(c=>c*1.35);
+ for(let i=0;i<6;i++){   // plump drooping skirts with a scalloped hem, each tucked under the one above
+  const y=h*(.2+i*.135),rad=(1.3-i*.18)*(.92+r()*.16),tall=.95-i*.05,ph=r()*6,lobes=7-(i>>1);
+  const cone=lathe([[0,.1],[rad*.55,.02],[rad*.93,-.13],[rad,-.02],[rad*.8,.2],[rad*.46,tall*.62],[rad*.16,tall],[0,tall*1.12]],{seg:20,color:()=>[1,1,1]});
+  const p=cone.attributes.position,col=[];for(let j=0;j<p.count;j++){const x=p.getX(j),yy=p.getY(j),z=p.getZ(j),q=Math.hypot(x,z)/rad,sc=Math.cos(Math.atan2(z,x)*lobes+ph);p.setXYZ(j,x*(1+sc*.09*q),yy-sc*.07*q*q,z*(1+sc*.09*q));const t=Math.min(1,Math.max(0,(yy+.13)/tall));col.push(...(yy<=.1&&q<.95?mixc(lo,[0,0,0],.45):mixc(lo,hi,.25+t*.6+sc*.12*q)))}
+  cone.setAttribute('color',new THREE.Float32BufferAttribute(col,3));cone.computeVertexNormals();tiers.push(xform(cone,{pos:[0,y,0],rot:[(r()-.5)*.07,0,(r()-.5)*.07]}))}
  g.add(mesh(mergeAll([trunk]),mats.bark()),mesh(mergeAll(tiers),mats.leaf()));g.scale.setScalar(scale);return g;
 }
+// Umbrella thorn: a forked trunk whose limbs fan out and carry a wide crown of many small, puffy clay clumps in two
+// loose storeys, so the top reads as a parasol of leaves with sky between the branches.
 export function makeAcacia(seed=1,scale=1){
- const r=rng(seed*211+5);const g=new THREE.Group();const h=2.4+r()*.5,lean=(r()-.5)*.8;
- const parts=[loft([{p:[0,0,0],rx:.3},{p:[lean*.3,h*.4,0],rx:.2},{p:[lean*.6,h*.75,.1],rx:.16},{p:[lean,h,0],rx:.12}],{radial:10,rings:20,cap0:1,cap1:1,color:barkColor})];
- const fx=[[-1,.3],[1.1,-.2],[.2,1.1],[0,-1.1]];const lv=[];
- for(const [dx,dz] of fx){parts.push(loft([{p:[lean,h*.92,0],rx:.1},{p:[lean+dx*.5,h+.35,dz*.5],rx:.07},{p:[lean+dx*1.1,h+.55,dz*1.1],rx:.04}],{radial:7,rings:8,cap0:1,cap1:1,color:barkColor}));
-  for(let k=0;k<2;k++){const bl=blobGeo(1.15+r()*.4,.26,1.0+r()*.4,{seg:14,noise:.12,seed:seed+k,low:C('#5a6e2e'),high:C('#9aaa4a'),squash:.5});lv.push(xform(bl,{pos:[lean+dx*1.1+(r()-.5)*.4,h+.7+k*.18,dz*1.1+(r()-.5)*.4]}))}}
- const top=blobGeo(1.5,.3,1.4,{seg:14,noise:.1,seed,low:C('#5a6e2e'),high:C('#a8b856'),squash:.5});lv.push(xform(top,{pos:[lean,h+.95,0]}));
+ const r=rng(seed*211+5);const g=new THREE.Group();const h=2.5+r()*.5,lean=(r()-.5)*.7,fork=h*.52,lv=[];
+ const parts=[loft([{p:[0,-.05,0],rx:.36},{p:[lean*.1,.25,0],rx:.22},{p:[lean*.3,fork,0],rx:.17}],{radial:10,rings:12,cap0:1,cap1:2,color:barkColor})];
+ const nb=5+((r()*2)|0),lo=C('#8a9a4e').map(c=>c*1.2),hi=C('#e4e592').map(c=>c*1.25);
+ const clump=(x,y,z,s)=>lv.push(xform(blobGeo(s,s*(.42+r()*.12),s*(.9+r()*.2),{seg:9,noise:.2,freq:2.4,seed:seed*7+lv.length,low:mixc(lo,[.1,.16,.05],.25+r()*.2),high:mixc(hi,lo,r()*.25),squash:.45}),{pos:[x,y,z],rot:[(r()-.5)*.2,r()*6,(r()-.5)*.2]}));
+ for(let b=0;b<nb;b++){
+  const a=b/nb*Math.PI*2+r()*.5,reach=1.15+r()*.75,tx=lean*.4+Math.cos(a)*reach,tz=Math.sin(a)*reach,ty=h+.05+r()*.35;
+  parts.push(loft([{p:[lean*.28,fork-.12,0],rx:.12},{p:[lean*.3+Math.cos(a)*reach*.38,fork+(ty-fork)*.55,Math.sin(a)*reach*.38],rx:.085},{p:[tx*.82,ty-.12,tz*.82],rx:.055},{p:[tx,ty,tz],rx:.03}],{radial:7,rings:10,cap0:1,cap1:1,color:barkColor}));
+  clump(tx,ty+.12,tz,.62+r()*.16);
+  for(const q of [-.55,.5])clump(tx*.86+Math.cos(a+1.57)*q,ty+.16+r()*.14,tz*.86+Math.sin(a+1.57)*q,.46+r()*.16);
+  if(b%2===0)clump(tx*.45,ty+.38+r()*.12,tz*.45,.6+r()*.14);
+ }
+ clump(lean*.4,h+.66,0,.72);
  g.add(mesh(mergeAll(parts),mats.bark()),mesh(mergeAll(lv),mats.leafDry()));g.scale.setScalar(scale);return g;
 }
 export function makeBaobab(scale=1){
  const g=new THREE.Group();
  const trunk=loft([{p:[0,0,0],rx:1.5},{p:[0,.8,0],rx:1.1},{p:[0,2.6,0],rx:1.0},{p:[0,3.8,0],rx:1.3}],{radial:20,rings:30,cap0:1,cap1:2,color:({t})=>{const k=.85+.15*Math.sin(t*20);return [k,k*.92,k*.8]}});
  const br=[],lv=[];for(let i=0;i<7;i++){const a=i/7*Math.PI*2;br.push(loft([{p:[Math.cos(a)*.7,3.7,Math.sin(a)*.7],rx:.28},{p:[Math.cos(a)*1.5,4.5,Math.sin(a)*1.5],rx:.17},{p:[Math.cos(a)*2.4,5.3,Math.sin(a)*2.4],rx:.08}],{radial:8,rings:8,cap0:1,cap1:2,color:()=>C('#9a8468')}));
-  const bl=blobGeo(.95,.4,.95,{seg:10,noise:.25,seed:i,low:C('#4f6a30'),high:C('#8aa04a')});lv.push(xform(bl,{pos:[Math.cos(a)*2.6,5.5,Math.sin(a)*2.6]}))}
+  const bl=blobGeo(.95,.4,.95,{seg:10,noise:.25,seed:i,low:C('#6f8844'),high:C('#c9d57a')});lv.push(xform(bl,{pos:[Math.cos(a)*2.6,5.5,Math.sin(a)*2.6]}))}
  g.add(mesh(mergeAll([trunk,...br]),mats.bark()),mesh(mergeAll(lv),mats.leafDry()));g.scale.setScalar(scale);return g;
 }
 export function makeBush(seed=1,{berries=false,scale=1}={}){
  const r=rng(seed*131+3);const g=new THREE.Group();const lv=[];
- for(let i=0;i<5;i++){const bl=blobGeo(.5+r()*.25,.4+r()*.2,.5+r()*.25,{seg:10,noise:.3,seed:seed+i,low:C('#2f5a30'),high:C('#6a9a48')});lv.push(xform(bl,{pos:[(r()-.5)*.7,.35+r()*.2,(r()-.5)*.7]}))}
+ for(let i=0;i<5;i++){const bl=blobGeo(.5+r()*.25,.4+r()*.2,.5+r()*.25,{seg:10,noise:.3,seed:seed+i,low:C('#467a42'),high:C('#a4cf72')});lv.push(xform(bl,{pos:[(r()-.5)*.7,.35+r()*.2,(r()-.5)*.7]}))}
  g.add(mesh(mergeAll(lv),mats.leaf()));
  if(berries){const b=[];for(let i=0;i<14;i++){const s=blobGeo(.05,.05,.05,{seg:6,low:C('#5a1f2a'),high:C('#a8384a')});b.push(xform(s,{pos:[(r()-.5)*.9,.35+r()*.5,(r()-.5)*.9]}))}g.add(mesh(mergeAll(b),mats.plain(),false))}
  g.scale.setScalar(scale);return g;

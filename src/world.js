@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeCreature } from './art/creature.js';
 import { makeOak } from './art/vegetation.js';
+import { setMeshDetail } from './art/meshkit.js';
 import { makeHuman, LOOKS } from './art/human.js';
 import { buildWorldArt } from './art/world-art.js';
 import { clayifyTree, updateClay, setClayMood, mountFilmFinish, setClayLite } from './art/clay.js';
@@ -24,7 +25,7 @@ const KIND_OF=id=>({'fawn':'deer','rabbit':'rabbit','fox':'fox','owl':'owl','squ
 
 export function createWorld(container){
  const tierName=detectTier();let tier=TIERS[tierName];
- setTextureScale(tier.texture/512);setPhysical(tier.physical);
+ setTextureScale(tier.texture/512);setPhysical(tier.physical);setMeshDetail(tier.mesh??1);
  const scene=new THREE.Scene();scene.background=new THREE.Color('#a9b7a0');scene.fog=new THREE.FogExp2('#a9b7a0',.011);
  const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,260);camera.position.set(10,9,13);
  const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -153,7 +154,7 @@ export function createWorld(container){
  }
  const AGENT={id:'',kind:'',x:0,z:0,home:null,traits:null,trust:0,stress:30,hunger:30,thirst:30,energy:70,boredom:30,social:60,sleeping:false,young:false,mind:null};
  let snapshot=[],rangerMoving=false;
- function snapshotOthers(){snapshot=animals.map(o=>({id:o.userData.id,kind:o.userData.kind,x:o.position.x,z:o.position.z,behaviour:o.userData.mind?o.userData.mind.behaviour:'explore',fear:o.userData.mind?o.userData.mind.fear:0}))}
+ function snapshotOthers(){snapshot=animals.map(o=>({id:o.userData.id,kind:o.userData.kind,x:o.position.x,z:o.position.z,behaviour:o.userData.mind?o.userData.mind.behaviour:'explore',fear:o.userData.mind?o.userData.mind.fear:0,heading:o.rotation.y,moving:(o.userData.vel||0)>.06,resting:!!o.userData.lying}))}
  function pointsFor(){return {water:staticPoints.water.concat(dynamicPoints.water),shelter:staticPoints.shelter.concat(dynamicPoints.shelter),food:staticPoints.food.concat(dynamicPoints.food),enrich:dynamicPoints.enrich,cover:staticPoints.cover}}
  let cachedPoints=pointsFor();
  function updateAnimal(a,i,dt,t){
@@ -178,7 +179,7 @@ export function createWorld(container){
    // near-instant reaction when something frightening gets close
    const close=rangerMoving&&Math.hypot(a.position.x-ranger.position.x,a.position.z-ranger.position.z)<prof.fleeAt*.6;
    if(u.thinkIn<=0||mind.timer<=0||(close&&mind.behaviour!=='flee'&&!resting)){
-    AGENT.id=u.id;AGENT.kind=kind;AGENT.x=a.position.x;AGENT.z=a.position.z;AGENT.home=u.home;AGENT.traits=stats.traits||AGENT.traits;AGENT.trust=stats.trust??0;AGENT.stress=stats.stress??30;AGENT.hunger=stats.hunger??30;AGENT.thirst=stats.thirst??30;u.sick=stats.sick||0;AGENT.energy=Math.min(stats.energy??70,70-45*u.sick);AGENT.boredom=stats.boredom??30;AGENT.social=stats.social??60;AGENT.sleeping=false;AGENT.mind=mind;
+    AGENT.id=u.id;AGENT.kind=kind;AGENT.x=a.position.x;AGENT.z=a.position.z;AGENT.home=u.home;AGENT.traits=stats.traits||AGENT.traits;AGENT.trust=stats.trust??0;AGENT.stress=stats.stress??30;AGENT.hunger=stats.hunger??30;AGENT.thirst=stats.thirst??30;u.sick=stats.sick||0;AGENT.energy=Math.min(stats.energy??70,70-45*u.sick);AGENT.boredom=stats.boredom??30;AGENT.social=stats.social??60;AGENT.sleeping=false;AGENT.young=!!stats.young;AGENT.mother=stats.mother||null;AGENT.companion=stats.companion||null;AGENT.rival=stats.rival||null;AGENT.apart=!!stats.apart;AGENT.rank=stats.rank??50;AGENT.rivalRank=stats.rivalRank??50;AGENT.size=u.bodySize||(u.bodySize=Math.max(.6,Math.min(2.2,new THREE.Box3().setFromObject(a).getSize(new THREE.Vector3()).length()*.42)));AGENT.mind=mind;
     if(!AGENT.traits)AGENT.traits={bold:.5,social:.5,curious:.5,calm:.5};
     const prev=mind.behaviour;
     const dec=brain.think(AGENT,{phase:phaseNow,night:nightNow,rain:wx.rain,storm:wx.storm,ranger:{x:ranger.position.x,z:ranger.position.z,moving:rangerMoving},visitors:crowd.people.map(p=>p.f.position),others:snapshot,points:cachedPoints,radius:u.radius},.5);
@@ -193,7 +194,8 @@ export function createWorld(container){
    if(u.vel>.02&&tgt&&dd>.05){_d.normalize();a.position.addScaledVector(_d,u.vel*dt);turnTo(a,Math.atan2(_d.x,_d.z),mind.behaviour==='flee'?9:4.5,dt)}
    moving=u.vel>.06;
    if(arrived&&mind.behaviour!=='explore'||(arrived&&mind.timer>0)){anim=mind.anim||'idle'}else anim=moving?'idle':(mind.anim==='forage'?'forage':'idle');
-   if(arrived&&!mind.arrived){mind.arrived=true;mind.work=0}
+   if(arrived&&mind.face)turnTo(a,Math.atan2(mind.face.x-a.position.x,mind.face.z-a.position.z),3.5,dt);
+   if(arrived&&!mind.arrived){mind.arrived=true;mind.work=0;if(hooks.onSocial&&mind.partner&&(mind.behaviour==='standoff'||anim==='nuzzle'))hooks.onSocial(mind.behaviour==='standoff'?'standoff':'nuzzle',u.id,mind.partner)}
    if(arrived){mind.work=(mind.work||0)+dt;
     if(mind.behaviour==='drink'&&hooks.onNeed)hooks.onNeed(u.id,'drink',dt);
     if(mind.behaviour==='eat'&&hooks.onNeed)hooks.onNeed(u.id,'eat',dt);
@@ -204,8 +206,8 @@ export function createWorld(container){
   }
   if(kind==='beaver'||kind==='riverOtter'){swim=Math.abs(a.position.x-7)<3.8&&Math.abs(a.position.z-1)<5.5;u.swimming=swim}
   if(kind!=='whoopingCrane')a.position.y=0;
-  const run=mind.behaviour==='flee';
-  u.rig.update(dt,{moving,anim,sleeping:!!resting,alert:!!u.alert||mind.fear>.45,fear:mind.fear,swim,flying,speedScale:run?1.9:Math.max(.5,(u.vel||0)/(u.speed||.45)),run});
+  const run=mind.behaviour==='flee';const lying=u.lying=!!resting||(!moving&&anim==='rest');
+  u.rig.update(dt,{moving,anim,sleeping:lying,dozing:!resting,alert:!!u.alert||mind.fear>.45,fear:mind.fear,swim,flying,speedScale:run?1.9:Math.max(.5,(u.vel||0)/(u.speed||.45)),run});
  }
  let snapT=0,ptsT=0;
  function update(dt,keys){const t=clock.elapsedTime;snapT-=dt;ptsT-=dt;if(snapT<=0){snapshotOthers();snapT=.25}if(ptsT<=0){cachedPoints=pointsFor();ptsT=1}const px=ranger.position.x,pz=ranger.position.z;updateRanger(dt,keys);rangerMoving=Math.hypot(ranger.position.x-px,ranger.position.z-pz)>.001||!!(keys.forward||keys.back||keys.left||keys.right);for(let i=0;i<animals.length;i++)updateAnimal(animals[i],i,dt,t)}
@@ -262,7 +264,7 @@ export function createWorld(container){
  }
  // Claymation pass: every solid material in the scene becomes plasticine; a slow sweep catches anything added later.
  let lastClaySweep=-9;
- const clayOpts=o=>o.name==='ground'?{boil:0,scale:.16,strength:1.1,soft:.55,rim:.08}:o.isInstancedMesh?{boil:0,scale:.6,strength:.4,soft:.6,rim:.1}:o.isSkinnedMesh?{boil:.01,scale:.7,strength:.9,soft:.75,rim:.35}:{boil:.014,scale:.34,strength:.8,soft:.45,rim:.25};
+ const clayOpts=o=>o.name==='ground'?{boil:0,scale:.16,strength:1.1,soft:.55,rim:.08}:o.isInstancedMesh?{boil:0,scale:.6,strength:.4,soft:.6,rim:.1}:o.isSkinnedMesh?{boil:.01,scale:.7,strength:.6,soft:1,rim:.35}:{boil:.014,scale:.34,strength:.8,soft:.45,rim:.25};
  function claySweep(){clayifyTree(scene,clayOpts)}
  function animate(){
   const dt=Math.min(clock.getDelta(),.05);const t=clock.elapsedTime;

@@ -128,3 +128,49 @@ test('births inherit temperament from their parents and record their origin',()=
   s.state.waterLevel=100;assert.equal(s.startBreeding(m.id,f.id).ok,true);for(let i=0;i<8;i++){m.nutrition=f.nutrition=95;s.state.waterLevel=100;s.tick(1440)}
   const kid=sim.animals.find(a=>a.parents&&a.parents[0]==='Amani');assert.ok(kid);assert.ok(kid.traits&&kid.history[0].text.includes('Born'));
 });
+
+// ---- friends, rivals and mothers -------------------------------------------------------------------------------
+const other=(o={})=>({id:'a-2',kind:'deer',x:2,z:0,behaviour:'explore',fear:0,heading:0,moving:false,resting:false,...o});
+
+test('young animals follow their mother and lie down beside her',()=>{
+  const b=createBrain({rng:seeded()});
+  const calf=mk({id:'calf',kind:'plainsZebra',young:true,mother:'mum'}),mum=other({id:'mum',kind:'plainsZebra',x:8,moving:true});
+  const d=b.think(calf,env({others:[mum]}));
+  assert.equal(d.behaviour,'follow');assert.ok(Math.hypot(d.target.x-8,d.target.z)<1.6,'heads for her side');assert.ok(d.speed>1,'hurries when left behind');
+  calf.x=7.4;calf.mind=null;const r=b.think(calf,env({others:[{...mum,moving:false,resting:true}]}));
+  assert.equal(r.behaviour,'follow');assert.equal(r.anim,'rest');
+  const scared=b.think({...calf,mind:null},env({others:[mum],ranger:{x:6.5,z:0,moving:true}}));assert.equal(scared.behaviour,'flee','fear still comes first');
+});
+
+test('friends walk side by side and rest together; a separated animal keeps to itself',()=>{
+  const b=createBrain({rng:seeded()});
+  const a=mk({id:'b-1',companion:'a-2',traits:{bold:.5,social:.8,curious:.2,calm:.5}});
+  const walk=b.think(a,env({others:[other({x:5,moving:true})]}));
+  assert.equal(walk.behaviour,'companion');const gap=Math.hypot(walk.target.x-5,walk.target.z);assert.ok(gap>.6&&gap<2,'keeps a body width apart, got '+gap);
+  a.mind=null;const rest=b.think(a,env({others:[other({x:1.4,resting:true,behaviour:'rest'})]}));assert.equal(rest.anim,'rest');
+  const alone=b.think(mk({apart:true,traits:{bold:.5,social:.8,curious:.2,calm:.5}}),env({others:[other({x:3})]}));assert.notEqual(alone.behaviour,'companion');
+  const thirsty=b.think(mk({companion:'a-2',thirst:95}),env({others:[other()]}));assert.equal(thirsty.behaviour,'drink','needs outrank company');
+});
+
+test('of two friends one leads and roams while the other keeps up, and neither is stuck lying down',()=>{
+  const rng=seeded(),b=createBrain({rng}),T={bold:.5,social:.9,curious:.5,calm:.5};
+  const P=['a-1','a-2'].map((id,i)=>mk({id,x:i*2,companion:i?'a-1':'a-2',traits:{...T},vx:0})),seen=[{},{}];let travelled=0,apart=0;
+  for(let i=0;i<600;i++){
+    const snap=P.map(p=>({id:p.id,kind:p.kind,x:p.x,z:p.z,behaviour:p.mind?p.mind.behaviour:'explore',fear:0,heading:0,moving:!!p.moving,resting:!!p.mind&&p.mind.anim==='rest'&&!p.moving}));
+    P.forEach((p,k)=>{if(!p.mind||p.mind.timer<=0||i%2===0)b.think(p,env({others:snap}),.5);p.mind.timer-=.25;const t=p.mind.target||p,d=Math.hypot(t.x-p.x,t.z-p.z);p.moving=d>.4;if(p.moving){const s=Math.min(d,.6*p.mind.speed*.25);p.x+=(t.x-p.x)/d*s;p.z+=(t.z-p.z)/d*s;if(!k)travelled+=s}seen[k][p.mind.behaviour]=(seen[k][p.mind.behaviour]||0)+1});
+    apart+=Math.hypot(P[0].x-P[1].x,P[0].z-P[1].z)/600;
+  }
+  assert.ok(travelled>15,'the leader roams: '+travelled.toFixed(1));assert.ok((seen[1].companion||0)>200,JSON.stringify(seen));assert.ok(apart<4,'they stay together: '+apart.toFixed(1));
+});
+
+test('rivals square up, the lower ranked one backs off, and they then leave each other alone for a while',()=>{
+  const b=createBrain({rng:seeded()});
+  const lo=mk({id:'lo',rival:'hi',rank:20,rivalRank:80}),hiO=other({id:'hi',x:3});
+  const d=b.think(lo,env({others:[hiO]}));assert.equal(d.behaviour,'standoff');assert.equal(d.anim,'display');assert.equal(lo.mind.face.id,'hi');
+  let steps=0;while(lo.mind.behaviour==='standoff'&&steps++<60){lo.mind.timer-=.5;b.think(lo,env({others:[hiO]}),.5)}
+  assert.equal(lo.mind.behaviour,'yield','ended after '+steps+' steps');assert.ok(lo.mind.target.x<0,'moves away');
+  for(let i=0;i<12;i++){lo.mind.timer-=.5;b.think(lo,env({others:[hiO]}),.5);}
+  assert.notEqual(lo.mind.behaviour,'standoff','cooling off');
+  const hi=mk({id:'hi',rival:'lo',rank:80,rivalRank:20});b.think(hi,env({others:[other({id:'lo',x:3})]}));let n=0;while(hi.mind.behaviour==='standoff'&&n++<60){hi.mind.timer-=.5;b.think(hi,env({others:[other({id:'lo',x:3})]}),.5)}
+  assert.ok(n<60);assert.notEqual(hi.mind.behaviour,'yield','the winner stands its ground');
+});
