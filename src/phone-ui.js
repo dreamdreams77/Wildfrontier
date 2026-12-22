@@ -11,14 +11,14 @@ export function mountPhoneUI({world,files,onReserve}){
   +'<div class="more-row"><span>Game speed</span><div class="more-speed"></div></div>'
   +'<div class="more-row"><span>Graphics</span><div class="speed-ctl more-tier">'+TIER_NAMES.map(([k,l])=>'<button data-tier="'+k+'">'+l+'</button>').join('')+'</div></div>'
   +'<div class="more-row"><span>Your game</span><div class="speed-ctl"><button data-file="save">SAVE FILE</button><button data-file="load">LOAD FILE</button></div></div>'
-  +'<button id="installBtn" hidden>Add to home screen</button><p id="offlineNote" class="s-muted"></p>';
+  +'<button id="installBtn" hidden>Add to home screen</button><p id="offlineNote" class="s-muted"></p><p id="smoothNote" class="s-muted"></p>';
  $('app').appendChild(sheet);
  const shut=document.createElement('button');shut.id='closeRail';shut.textContent='×';shut.setAttribute('aria-label','Close reserve page');shut.addEventListener('click',()=>document.body.classList.remove('rail-open'));document.querySelector('.left-rail').prepend(shut);
  const grid=sheet.querySelector('.more-grid');
  const reserve=document.createElement('button');reserve.className='quick-btn alt';reserve.id='reserveBtn';reserve.innerHTML='🌲 <span class="lbl">RESERVE</span>';
  // remember where each control lives on wide screens so rotating to landscape or resizing puts it back
  const moved=[['journalBtn',grid],['mapBtn',grid],['soundBtn',grid],['speedCtl',sheet.querySelector('.more-speed')]].map(([id,to])=>{const el=$(id),slot=document.createComment(id);el.before(slot);return {el,slot,to}});
- const setOpen=on=>{sheet.hidden=!on;more.setAttribute('aria-expanded',String(on));if(on)mark()};
+ const setOpen=on=>{sheet.hidden=!on;more.setAttribute('aria-expanded',String(on));if(on){mark();const s=world.smoothness();$('smoothNote').textContent=s.fps?'Walking: '+s.fps+' frames a second on a '+s.screen+' Hz screen, '+s.uneven+'% uneven, longest '+s.worst+' ms, '+s.tier+' '+s.sharp+'%.':'Walk around for a minute, then open this again to see how smoothly the game runs.'}};
  const mark=()=>sheet.querySelectorAll('[data-tier]').forEach(b=>b.classList.toggle('on',b.dataset.tier===world.tier));
  function layout(){
   const phone=mq.matches;document.body.classList.toggle('phone',phone);if(!phone)setOpen(false);

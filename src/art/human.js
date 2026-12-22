@@ -148,12 +148,15 @@ function controller(root){
   st.t+=dt;const T=st.t;st.move=damp(st.move,ctx.moving?1:0,7,dt);st.work=damp(st.work,ctx.pose==='work'?1:0,6,dt);st.carry=damp(st.carry,ctx.carrying?1:0,6,dt);st.photo=damp(st.photo,ctx.pose==='photo'?1:0,6,dt);st.talk=damp(st.talk,ctx.pose==='talk'?1:0,6,dt);
   const m=st.move,w=st.work,pose=Math.max(st.carry,st.photo);
   st.phase+=dt*(7.6+(ctx.run?2.4:0))*(m>.05?1:0)*(ctx.speedScale??1);const p=st.phase,s=Math.sin(p),c=Math.cos(p);
-  const amp=.7*m*(1-w*.8);
+  const amp=.62*m*(1-w*.8);
   b.tL.rotation.x=-s*amp;b.tR.rotation.x=s*amp;
   b.sL.rotation.x=Math.max(0,-c)*.95*m+w*.05;b.sR.rotation.x=Math.max(0,c)*.95*m+w*.05;
+  // The hips glide along nearly level, highest when one leg passes under the body, and the knee of the leg that stands
+  // gives way as much as that takes. (Hips that ride on a straight leg drop by a hand's breadth every step: a hop.)
+  const reach=(t,k)=>TH*Math.cos(t.rotation.x)+SH*Math.cos(t.rotation.x+k.rotation.x),walk=m*(1-w*.8),high=(TH+SH)*(1-walk*(.105-.02*Math.cos(2*p)));
+  for(const [t,k] of [[b.tL,b.sL],[b.tR,b.sR]])for(let i=0;i<3;i++){const far=reach(t,k);if(far<=high)break;const e=Math.acos(high/far)*(i?.35:.8);t.rotation.x-=e;k.rotation.x+=2*e}
+  b.hips.position.y=baseY-(TH+SH-high)-w*.05;b.hips.rotation.y=s*.12*m;b.hips.rotation.z=s*.03*m;
   b.ftL.rotation.x=-(b.tL.rotation.x+b.sL.rotation.x)*.5;b.ftR.rotation.x=-(b.tR.rotation.x+b.sR.rotation.x)*.5;
-  // the hips ride on whichever leg reaches lowest, so a foot is always on the ground
-  const reach=(t,k)=>TH*Math.cos(t.rotation.x)+SH*Math.cos(t.rotation.x+k.rotation.x);b.hips.position.y=baseY-(TH+SH-Math.max(reach(b.tL,b.sL),reach(b.tR,b.sR)))-w*.05;b.hips.rotation.y=s*.12*m;b.hips.rotation.z=s*.03*m;
   b.spine.rotation.y=-s*.14*m;b.spine.rotation.x=.04*m+w*.5;b.chest.rotation.x=w*.2;
   const swing=s*.55*m*(1-pose);
   const poseL=-1.05*st.carry-1.35*st.photo-1.0*w+Math.sin(T*3.4)*.18*w+Math.sin(T*2.1)*.35*st.talk-.5*st.talk;
