@@ -15,7 +15,7 @@ import { setTextureScale } from './art/paint.js';
 import { setPhysical, mats } from './art/materials.js';
 import { createStaffLayer, createCrowd } from './npcs.js';
 import { bumps, clearance, steer, pushOut, slipOut } from './steer.js';
-import { BOUNDS, activeSolids, bridgeAt, builtSolid, leaveCreek, deckHeight, findPath, landing } from './solids.js';
+import { BOUNDS, activeSolids, bridgeAt, builtSolid, leaveCreek, deckHeight, findPath, landing, route } from './solids.js';
 import { footprint } from './art/footprint.js';
 import { createBrain, profileOf, CALLS } from './ai.js';
 import { damp as dampM, approachSpeed, turnToward, avoid } from './motion.js';
@@ -108,7 +108,7 @@ export function createWorld(container){
  function setZoom(z){camera.zoom=THREE.MathUtils.clamp(z,1,4);camera.updateProjectionMatrix()}
  function photoSubjects(){const out=[];const v=new THREE.Vector3();for(const a of animals){v.copy(a.position);v.y+=.7;const d=camera.position.distanceTo(v);v.project(camera);if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05)continue;out.push({id:a.userData.id,kind:a.userData.kind,nx:v.x,ny:v.y,dist:d/camera.zoom,moving:a.userData.wanderTarget?a.userData.wanderTarget.distanceTo(a.position)>.15:false,sleeping:!!a.userData.sleeping,animation:a.userData.animation})}return out}
  function capture(frame){renderFrame();const src=renderer.domElement,W=src.width,H=src.height;const fw=W*frame.w,fh=fw*(10/16);const c=document.createElement('canvas');c.width=360;c.height=225;const x=c.getContext('2d');x.drawImage(src,(W-fw)/2,(H-fh)/2,fw,fh,0,0,360,225);try{return c.toDataURL('image/jpeg',.72)}catch{return null}}
- function syncStaff(list,dt){staffLayer.sync(list,dt,bodies)}
+ function syncStaff(list,dt){staffLayer.sync(list,dt,bodies,scenery)}
  function setVisitors(n){crowd.setCount(n)}
 
  function creatureOpts(data){return {sex:data.sex,young:!!(data.young||data.juvenile)}}
@@ -333,7 +333,7 @@ export function createWorld(container){
   if(!covered||skip++%8===0){cullRigs();shadowTick(dt);renderFrame()}requestAnimationFrame(animate);
  }
  animate();
- return {scene,camera,renderer,animals,ranger,addAnimal,removeAnimal,addBuildItem,updateBuildItem,removeBuildItem,selectBuildItem,setBuildMode,setPhotoMode,setZoom,photoSubjects,capture,syncStaff,setVisitors,placeRanger,nearResearchCentre,placeAnimal,focusResearchCentre(){following=false;target.set(-21,0,-7);cameraUpdate()},nearClinic(){return ranger.position.distanceTo(new THREE.Vector3(-21,0,5))<6.5},focus(x,z){following=false;target.set(x,0,z);cameraUpdate()},setAnimalStage,setAnimalState,setAnimalAction,setEnvironment,
+ return {scene,camera,renderer,animals,ranger,addAnimal,removeAnimal,addBuildItem,updateBuildItem,removeBuildItem,selectBuildItem,setBuildMode,setPhotoMode,setZoom,photoSubjects,capture,syncStaff,setVisitors,placeRanger,staffRoute(a,b){sceneryT=0;trackScenery(0);return route(a,b,scenery)},nearResearchCentre,placeAnimal,focusResearchCentre(){following=false;target.set(-21,0,-7);cameraUpdate()},nearClinic(){return ranger.position.distanceTo(new THREE.Vector3(-21,0,5))<6.5},focus(x,z){following=false;target.set(x,0,z);cameraUpdate()},setAnimalStage,setAnimalState,setAnimalAction,setEnvironment,
   setConservationProject(name){redrawShadows();if(name==='nestBoxes')art.nestBoxes.visible=true;if(name==='riparian')art.willow.visible=true;if(name==='cameraTraps')art.cameraTraps.visible=true;if(name==='wetlandExpansion')art.wetland.visible=true;if(name==='meadowCorridor')art.meadow.visible=true;if(name==='highlandReserve')art.highland.visible=true},
   getYaw:()=>yaw,showEmote,setMigration,setViewShift(px){viewShift=Math.max(0,Math.round(px||0));applyViewShift(Math.round(innerWidth),Math.round(innerHeight));camera.updateProjectionMatrix()},playCinematic,stopCinematic,setPlantings,setMarkers,revealAnimal,hideAnimal,setAIPoints(p){dynamicPoints={water:p.water||[],shelter:p.shelter||[],food:p.food||[],enrich:p.enrich||[]};cachedPoints=pointsFor()},setAIHooks(h){Object.assign(hooks,h)},minds:()=>animals.map(a=>({id:a.userData.id,kind:a.userData.kind,behaviour:a.userData.mind&&a.userData.mind.behaviour,fear:a.userData.mind&&a.userData.mind.fear})),
   setConservationProgress,warmUp,pick,perf,get tier(){return governor.tier},setQuality(n){governor.set(n);try{localStorage.setItem('wildfrontier.quality',n)}catch{}},art,renderFrame};
