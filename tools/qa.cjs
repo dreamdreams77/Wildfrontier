@@ -1,10 +1,11 @@
 // End-to-end QA pass in headless Chromium: drives the real UI on a desktop and an emulated touch phone.
-// Usage: node tools/qa.cjs <baseUrl> <outDir>      (e.g. http://localhost:5198/Wildfrontier/ /tmp/qa)
+// Usage: node tools/qa.cjs <baseUrl> <outDir>      (e.g. http://localhost:5198/Wildfrontier/ /tmp/qa); add desktop, phone or tablet to run one
 // Exits non-zero if any check fails or any page/console error appears.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const base = process.argv[2] || 'http://localhost:5198/Wildfrontier/';
 const out = process.argv[3] || '/tmp/qa';
+const only = process.argv[4];
 fs.mkdirSync(out, { recursive: true });
 
 const results = [];
@@ -30,9 +31,23 @@ async function run(label, ctxOpts) {
 
   // no page-wide horizontal scroll, HUD buttons not covered by other elements
   t('page cannot be scrolled sideways', await ev(() => { scrollTo(300, 0); const x = scrollX; scrollTo(0, 0); return x === 0 && document.body.scrollWidth <= innerWidth + 1; }));
-  for (const id of ['sanctBtn', 'buildBtn', 'missionBtn', 'journalBtn', 'photoBtn', 'mapBtn', 'soundBtn']) {
+  const isPhone = vw.w <= 760, inMore = ['journalBtn', 'mapBtn', 'soundBtn'];
+  const tapId = id => ev(id => document.getElementById(id).click(), id);
+  if (isPhone) {
+    t('phone shows five labelled main buttons', await ev(() => [...document.querySelectorAll('.quickbar .quick-btn')].filter(b => { const r = b.getBoundingClientRect(), l = b.querySelector('.lbl').getBoundingClientRect(); return r.width >= 44 && r.height >= 44 && l.height > 8 && r.bottom <= innerHeight + 1; }).length) === 5);
+  }
+  for (const id of ['sanctBtn', 'buildBtn', 'missionBtn', 'photoBtn', 'journalBtn', 'mapBtn', 'soundBtn']) {
+    if (isPhone && id === 'journalBtn') { await tapId('moreBtn'); t('More sheet opens', await ev(() => !document.getElementById('moreSheet').hidden)); }
     const r = await ev(id => { const el = document.getElementById(id); if (!el) return { missing: true }; const b = el.getBoundingClientRect(); const x = b.x + b.width / 2, y = b.y + b.height / 2; const top = document.elementFromPoint(x, y); return { onScreen: b.width > 0 && x > 0 && x < innerWidth && y > 0 && y < innerHeight, reachable: !!top && (top === el || el.contains(top) || top.contains(el)) }; }, id);
     t('button #' + id + ' is visible and tappable', !r.missing && r.onScreen && r.reachable, JSON.stringify(r));
+  }
+
+  if (isPhone) {
+    await tapId('reserveBtn'); t('reserve page opens from More', await ev(() => { const r = document.querySelector('.left-rail').getBoundingClientRect(); return document.getElementById('moreSheet').hidden && r.height > 200 && document.querySelectorAll('.mission').length > 0; }));
+    await tapId('moreBtn'); t('More puts the reserve page away', await ev(() => !document.body.classList.contains('rail-open')));
+    await ev(() => document.querySelector('#moreSheet [data-tier=medium]').click()); t('graphics choice switches quality', await ev(() => window.__wild.world.tier === 'medium'));
+    await ev(() => document.querySelector('#moreSheet [data-tier=low]').click()); await ev(() => document.querySelector('[data-more=close]').click());
+    t('More closes', await ev(() => document.getElementById('moreSheet').hidden));
   }
 
   // movement
@@ -71,6 +86,9 @@ async function run(label, ctxOpts) {
   await ev(() => document.getElementById('sanctBtn').click()); await page.waitForTimeout(500);
   const tabs = await ev(() => [...document.querySelectorAll('.sanctuary-panel [data-tab]')].map(b => b.dataset.tab));
   t('sanctuary panel has all its tabs', tabs.length >= 11, tabs.join(','));
+  const groups = await ev(() => [...document.querySelectorAll('.sanctuary-panel [data-group]')].map(b => b.dataset.group)); const reach = new Set();
+  for (const g of groups) { await ev(g => document.querySelector('.sanctuary-panel [data-group=' + g + ']').click(), g); (await ev(() => [...document.querySelectorAll('.sanctuary-panel [data-tab]')].filter(b => b.getBoundingClientRect().width > 30 && b.getBoundingClientRect().right <= innerWidth).map(b => b.dataset.tab))).forEach(x => reach.add(x)); }
+  t('every page is reachable on screen through the four sections', groups.length === 4 && reach.size === tabs.length, reach.size + '/' + tabs.length);
   for (const tab of tabs) {
     await ev(tab => document.querySelector('.sanctuary-panel [data-tab=' + tab + ']').click(), tab); await page.waitForTimeout(150);
     const fit = await ev(() => { const p = document.querySelector('.sanctuary-panel'); const b = p.getBoundingClientRect(); const body = p.querySelector('.s-body'); return { inside: b.right <= innerWidth + 1 && b.left >= -1, text: body.innerText.length, overflowX: body.scrollWidth > body.clientWidth + 2 }; });
@@ -157,9 +175,9 @@ async function run(label, ctxOpts) {
 }
 
 (async () => {
-  await run('desktop', { viewport: { width: 1280, height: 800 } });
-  await run('phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' });
-  await run('tablet', { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  if (!only || only === 'desktop') await run('desktop', { viewport: { width: 1280, height: 800 } });
+  if (!only || only === 'phone') await run('phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' });
+  if (!only || only === 'tablet') await run('tablet', { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const failed = results.filter(r => !r.ok);
   console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
   fs.writeFileSync(`${out}/qa-results.json`, JSON.stringify(results, null, 1));

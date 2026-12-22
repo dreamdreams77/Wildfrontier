@@ -10,6 +10,15 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const bar=(v,cls='')=>'<i class="sbar '+cls+'"><em style="width:'+Math.max(0,Math.min(100,Math.round(v)))+'%"></em></i>';
 const welfareClass=v=>v>=75?'good':v>=50?'ok':'bad';
 
+// Thirteen pages in four sections, so a phone never has to scroll a long strip of tabs.
+export const GROUPS=[
+ {id:'today',icon:'☀️',label:'TODAY',tabs:[['overview','Overview'],['stories','Stories']]},
+ {id:'animals',icon:'🐾',label:'ANIMALS',tabs:[['residents','Residents'],['health','Health'],['social','Social'],['breeding','Breeding'],['release','Release']]},
+ {id:'park',icon:'🌳',label:'PARK',tabs:[['supplies','Supplies'],['habitat','Habitat'],['staff','Staff'],['visitors','Visitors']]},
+ {id:'growth',icon:'🪙',label:'GROWTH',tabs:[['budget','Budget'],['research','Research']]},
+];
+export const groupOf=k=>GROUPS.find(g=>g.tabs.some(([t])=>t===k))||GROUPS[0];
+
 export function mountSanctuaryUI({sanct,ops,mgmt,release,social,stories,seasons,rating,world,toast,afterChange,focusAnimal,openRecord,openBuild,portraits}){
  const face=(kind,fallback)=>portraits?'<img class="p-img" alt="" src="'+portraits.portrait(kind)+'">':fallback;
  let panel=null,pointerDown=false,lastRender=0,tab='overview',pairKind='africanLion',maleId='',femaleId='';
@@ -172,13 +181,16 @@ export function mountSanctuaryUI({sanct,ops,mgmt,release,social,stories,seasons,
    +'<h3>Feedback</h3><ul class="s-events">'+(g.feedback.length?g.feedback.map(f=>'<li>'+esc(f)+'</li>').join(''):'<li>No notable feedback yet.</li>')+'</ul>';
  }
 
+ const lastTab={};   // each section reopens on the page last used there
+ function show(k){tab=k;lastTab[groupOf(k).id]=k;render();const b=panel&&panel.querySelector('.s-body');if(b)b.scrollTop=0}
  function render(){
   if(!panel)return;lastRender=Date.now();
   const sum=sanct.summary();
-  const tabs=[['overview','OVERVIEW'],['residents','RESIDENTS'],['supplies','SUPPLIES'],['breeding','BREEDING'],['staff','STAFF'],['habitat','HABITAT'],['visitors','VISITORS'],['health','HEALTH'],['budget','BUDGET'],['social','SOCIAL'],['stories','STORIES'],['research','RESEARCH'],['release','RELEASE']];
+  const group=groupOf(tab);
   const scroll=panel.querySelector('.s-body')?.scrollTop||0;
   panel.innerHTML='<header><div><small>SAFARI SANCTUARY · DAY '+sum.day+'</small><h2>Wildlife care &amp; conservation</h2></div><button id="closeSanct" aria-label="Close">×</button></header>'
-   +'<nav class="s-tabs">'+tabs.map(([k,l])=>'<button data-tab="'+k+'" class="'+(tab===k?'on':'')+'">'+l+'</button>').join('')+'</nav>'
+   +'<nav class="s-tabs">'+GROUPS.map(g=>'<button data-group="'+g.id+'" class="'+(g===group?'on':'')+'">'+g.icon+' '+g.label+'</button>').join('')+'</nav>'
+   +'<nav class="s-subtabs">'+GROUPS.flatMap(g=>g.tabs.map(([k,l])=>'<button data-tab="'+k+'" class="'+(tab===k?'on':'')+'"'+(g===group?'':' hidden')+'>'+l+'</button>')).join('')+'</nav>'
    +'<div class="s-top"><span>🪙 '+sum.funds+'</span><span>🌍 '+sum.credits+' cr</span><span>⭐ '+sum.reputation+'</span><span>❤ '+sum.avgWelfare+'%</span></div>'
    +'<div class="s-body">'+(tab==='overview'?overview(sum):tab==='residents'?residents():tab==='supplies'?supplies(sum):tab==='staff'?staffTab(sum):tab==='habitat'?habitatTab(sum):tab==='visitors'?visitorsTab(sum):tab==='health'?healthTab(sum):tab==='budget'?budgetTab(sum):tab==='research'?researchTab(sum):tab==='release'?releaseTab():tab==='social'?socialTab():tab==='stories'?storiesTab():breeding(sum))+'</div>';
   const body=panel.querySelector('.s-body');if(body)body.scrollTop=scroll;
@@ -187,9 +199,10 @@ export function mountSanctuaryUI({sanct,ops,mgmt,release,social,stories,seasons,
  function run(r){toast(r.message);if(r.removedId)world.removeAnimal(r.removedId);afterChange();render()}
 
  function onClick(e){
-  const t=e.target.closest('[data-act],[data-tab],#closeSanct');if(!t)return;
+  const t=e.target.closest('[data-act],[data-tab],[data-group],#closeSanct');if(!t)return;
   if(t.id==='closeSanct'){close();return}
-  if(t.dataset.tab){tab=t.dataset.tab;render();return}
+  if(t.dataset.tab){show(t.dataset.tab);return}
+  if(t.dataset.group){const g=GROUPS.find(x=>x.id===t.dataset.group);show(lastTab[g.id]||g.tabs[0][0]);return}
   const a=t.dataset.act,id=t.dataset.id;
   if(a==='feed')run(sanct.feed(id,t.dataset.food));
   else if(a==='enrich')run(sanct.enrich(id));

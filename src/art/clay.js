@@ -198,6 +198,7 @@ export function mountFilmFinish(parent = document.body) {
   film.querySelector('.cf-grain').style.backgroundImage = 'url(' + c.toDataURL() + ')';
   parent.appendChild(film);
   const grain = film.querySelector('.cf-grain'); let last = -1;
+  if (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches) { film.classList.add('still'); return film; }   // phones: one still layer, nothing to recompose
   const tick = t => { const f = Math.floor(t / 1000 * STOP_FPS); if (f !== last) { last = f; grain.style.backgroundPosition = ((f * 53) % 160) + 'px ' + ((f * 97) % 160) + 'px'; } requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
   return film;

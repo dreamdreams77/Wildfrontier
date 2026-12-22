@@ -156,12 +156,13 @@ export function makeMushroom(seed=1){
  const r=rng(seed);const cap=lathe([[0,.08],[.04,.075],[.075,.045],[.08,.02],[.06,.012],[0,.015]],{seg:10,color:()=>C(r()>.5?'#b66f54':'#d9a070')});const stem=lathe([[.015,0],[.02,.05],[.014,.09]],{seg:8,color:()=>C('#e8dcc0')});
  return mesh(mergeAll([stem,xform(cap,{pos:[0,.05,0]})]),mats.plain(),false);
 }
+let reedMat=null;   // one material for every clump, so whole beds merge into a single mesh
 export function makeReeds(seed=1,count=8){
  const r=rng(seed);const parts=[];
  for(let i=0;i<count;i++){const a=r()*6.28,rad=r()*.25,h=.9+r()*.8,x=Math.cos(a)*rad,z=Math.sin(a)*rad,lean=(r()-.5)*.3;
   parts.push(loft([{p:[x,0,z],rx:.012},{p:[x+lean*.4,h*.6,z],rx:.01},{p:[x+lean,h,z+lean*.3],rx:.004}],{radial:4,rings:8,cap0:1,cap1:1,color:({t})=>mixc(C('#5a7a3a'),C('#a8b86a'),t)}));
   if(i%3===0)parts.push(xform(blobGeo(.025,.12,.025,{seg:6,low:C('#6a4a2a'),high:C('#9a7040')}),{pos:[x+lean,h+.05,z+lean*.3]}))}
- const m=mesh(mergeAll(parts),addWind(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),{amp:.12,freq:1.4,heightRef:1.6}),false);return m;
+ const m=mesh(mergeAll(parts),reedMat||(reedMat=addWind(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),{amp:.12,freq:1.4,heightRef:1.6})),false);return m;
 }
 export function makeWillow(_seed=1,scale=1){   // every willow is the same shape; the seed is accepted for symmetry with the other plant makers
  const g=new THREE.Group();
