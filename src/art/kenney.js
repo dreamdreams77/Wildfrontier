@@ -31,7 +31,7 @@ export function buildFalls(){
  const L=fallsLayout();const root=new THREE.Group();root.position.set(L.origin.x,0,L.origin.z);root.rotation.y=L.origin.rotY;
  const geos=[];
  for(const m of L.masses)geos.push(...placed(cliffGeos({w:m.w,d:m.d,h:m.h,seed:m.seed}),{x:m.x,z:m.z}));
- for(const l of L.ledges)geos.push(xform(blobGeo(l.r*1.3,l.r*.8,l.r,{seg:10,noise:.3,seed:Math.round(l.x*10+l.y),low:[.45,.4,.34],high:[.7,.65,.55],squash:.3}),{pos:[l.x,l.y,l.z]}));
+ for(const l of L.ledges)geos.push(xform(blobGeo(l.r*1.3,l.r*.8,l.r,{seg:10,noise:.3,seed:Math.round(l.x*10+l.y),low:[.2,.13,.1],high:[.52,.35,.25],squash:.3}),{pos:[l.x,l.y,l.z]}));
  root.add(cliffMesh(geos));
  const sheet=new THREE.Mesh(ribbonGeo(L.ribbon.path,L.ribbon.width),fallMaterial(waterTime));sheet.renderOrder=2;root.add(sheet);
  const pool=makeWaterDisc(L.pool.r,{color:'#6ea8b2',sx:1.2,sz:.9});pool.position.set(L.pool.x,.09,L.pool.z);root.add(pool);
