@@ -42,7 +42,7 @@ export function createPortraits(renderer){
  function portrait(kind,{sex='male',young=false}={}){
   const k='a:'+kind+sex+young;if(cache.has(k))return cache.get(k);
   const a=makeCreature(kind,{sex,young});if(!a)return null;a.rotation.y=0;
-  const url=snap(a,{yaw:.7,pitch:.14,fit:1.0,aim:.5});cache.set(k,url);return url;
+  const url=snap(a,{yaw:.7,pitch:.14,fit:1.12,aim:.5});cache.set(k,url);return url;
  }
  function icon(type){
   const k='b:'+type;if(cache.has(k))return cache.get(k);
