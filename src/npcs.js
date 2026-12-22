@@ -7,7 +7,7 @@ import { clearance, steer, pushOut, slipOut } from './steer.js';
 export function createStaffLayer(scene){
  const figures=new Map();
  // bodies: the animals, as capsules (see steer.js). A figure follows its simulated position but goes round them.
- function sync(list,dt,bodies=[]){
+ function sync(list,dt,bodies=[],scenery=[]){
   const live=new Set();
   for(const m of list){
    live.add(m.id);let f=figures.get(m.id);
@@ -18,7 +18,7 @@ export function createStaffLayer(scene){
    if(d>8){q.x=m.x;q.z=m.z}
    else if(there)heading=Math.atan2(dx,dz);
    else if(d>1e-3){const v=steer(u,q.x,q.z,dx/d,dz/d,bodies),s=Math.min(d*Math.min(1,dt*10),.35);q.x+=v.x*s;q.z+=v.z*s;if(d>.6)heading=Math.atan2(v.x,v.z)}
-   pushOut(q,bodies,d>8?Infinity:.4);
+   pushOut(q,bodies,d>8?Infinity:.4);pushOut(q,scenery);
    const dh=Math.atan2(Math.sin(heading-f.rotation.y),Math.cos(heading-f.rotation.y));f.rotation.y+=dh*Math.min(1,dt*8);
    const walking=!there&&(m.state==='walk'||m.state==='return'||d>.6);
    const pose=m.state==='work'?(m.task&&m.task.kind==='talk'?'talk':'work'):null;

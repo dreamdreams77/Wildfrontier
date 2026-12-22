@@ -74,9 +74,9 @@ const free = (list, x, z) => x >= BOUNDS.x0 && x <= BOUNDS.x1 && z >= BOUNDS.z0 
 const CELL = .4, NX = Math.floor((BOUNDS.x1 - BOUNDS.x0) / CELL) + 1, NZ = Math.floor((BOUNDS.z1 - BOUNDS.z0) / CELL) + 1;
 const STEPS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.41], [1, -1, 1.41], [-1, 1, 1.41], [-1, -1, 1.41]];
 
-// Walk outward from `from` over open ground. Returns the distance to every cell reached and how it was reached.
-export function flood(from, list = activeSolids(), stop = null) {
-  const dist = new Float32Array(NX * NZ).fill(Infinity), back = new Int32Array(NX * NZ).fill(-1), open = new Int8Array(NX * NZ);
+// Walk outward from `from` over open ground. Returns the distance to every cell reached.
+export function flood(from, list = activeSolids()) {
+  const dist = new Float32Array(NX * NZ).fill(Infinity), open = new Int8Array(NX * NZ);
   const at = i => ({ x: BOUNDS.x0 + (i % NX) * CELL, z: BOUNDS.z0 + Math.floor(i / NX) * CELL });
   const ok = i => { if (!open[i]) { const p = at(i); open[i] = free(list, p.x, p.z) ? 1 : -1; } return open[i] > 0; };
   // start from the nearest open cell: people stand right up against things
@@ -85,31 +85,77 @@ export function flood(from, list = activeSolids(), stop = null) {
     if (i < 0 || j < 0 || i >= NX || j >= NZ || !ok(j * NX + i)) continue;
     const p = at(j * NX + i), d = Math.hypot(p.x - from.x, p.z - from.z); if (d < best) { best = d; start = j * NX + i; }
   }
-  let ring = [], found = -1; if (start >= 0) { dist[start] = 0; ring.push(start); }
-  while (ring.length && found < 0) {
+  let ring = []; if (start >= 0) { dist[start] = 0; ring.push(start); }
+  while (ring.length) {
     const next = [];
     for (const i of ring) {
       const x = i % NX, z = (i - x) / NX;
-      if (stop && stop(at(i))) { found = i; break; }
       for (const [dx, dz, w] of STEPS) {
         const a = x + dx, b = z + dz; if (a < 0 || b < 0 || a >= NX || b >= NZ) continue;
         const j = b * NX + a; if (dist[i] + w * CELL >= dist[j] - 1e-6 || !ok(j)) continue;
         if (dx && dz && !(ok(z * NX + a) && ok(b * NX + x))) continue;   // no squeezing diagonally past corners
-        dist[j] = dist[i] + w * CELL; back[j] = i; next.push(j);
+        dist[j] = dist[i] + w * CELL; next.push(j);
       }
     }
     ring = next;
   }
-  return { dist, back, at, found, nearest(x, z) { let d = Infinity; for (let i = 0; i < dist.length; i++) if (dist[i] < Infinity) { const p = at(i); d = Math.min(d, Math.hypot(p.x - x, p.z - z)); } return d; } };
+  return { dist, at, nearest(x, z) { let d = Infinity; for (let i = 0; i < dist.length; i++) if (dist[i] < Infinity) { const p = at(i); d = Math.min(d, Math.hypot(p.x - x, p.z - z)); } return d; } };
+}
+// Head straight for a goal, looking only at the ground that matters (A*). Gives the cells walked, whether they end within
+// `reach` of the goal, and otherwise lead to the closest place there is.
+function search(from, to, reach, list) {
+  const g = new Map(), back = new Map(), open = new Map(), heap = [];
+  const at = i => ({ x: BOUNDS.x0 + (i % NX) * CELL, z: BOUNDS.z0 + Math.floor(i / NX) * CELL });
+  const left = i => { const p = at(i); return Math.hypot(p.x - to.x, p.z - to.z); };
+  const ok = i => { let o = open.get(i); if (o === undefined) { const p = at(i); open.set(i, o = free(list, p.x, p.z)); } return o; };
+  const push = (f, i) => { let n = heap.push([f, i]) - 1; while (n) { const u = (n - 1) >> 1; if (heap[u][0] <= heap[n][0]) break; [heap[u], heap[n]] = [heap[n], heap[u]]; n = u; } };
+  const pop = () => {
+    const top = heap[0], last = heap.pop(); if (heap.length) {
+      heap[0] = last; let n = 0;
+      for (;;) { let c = n * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[n][0] <= heap[c][0]) break; [heap[n], heap[c]] = [heap[c], heap[n]]; n = c; }
+    } return top;
+  };
+  // start from the nearest open cell: people stand right up against things
+  let start = -1, best = Infinity; const ci = Math.round((from.x - BOUNDS.x0) / CELL), cj = Math.round((from.z - BOUNDS.z0) / CELL);
+  for (let j = Math.max(0, cj - 4); j <= Math.min(NZ - 1, cj + 4); j++) for (let i = Math.max(0, ci - 4); i <= Math.min(NX - 1, ci + 4); i++) {
+    const k = j * NX + i; if (!ok(k)) continue; const p = at(k), d = Math.hypot(p.x - from.x, p.z - from.z); if (d < best) { best = d; start = k; }
+  }
+  if (start < 0) return { cells: [], there: false };
+  g.set(start, 0); push(left(start), start); let close = start, closeD = left(start); const done = new Set();
+  while (heap.length) {
+    const [, i] = pop(); if (done.has(i)) continue; done.add(i);
+    const l = left(i); if (l < closeD) { closeD = l; close = i; } if (l <= reach) break;
+    const x = i % NX, z = (i - x) / NX;
+    for (const [dx, dz, w] of STEPS) {
+      const a = x + dx, b = z + dz; if (a < 0 || b < 0 || a >= NX || b >= NZ) continue;
+      const j = b * NX + a, d = g.get(i) + w * CELL; if (done.has(j) || d >= (g.get(j) ?? Infinity) || !ok(j)) continue;
+      if (dx && dz && !(ok(z * NX + a) && ok(b * NX + x))) continue;   // no squeezing diagonally past corners
+      g.set(j, d); back.set(j, i); push(d + left(j), j);
+    }
+  }
+  const cells = []; for (let i = close; i !== undefined; i = back.get(i)) cells.unshift(at(i));
+  return { cells, there: closeD <= reach };
+}
+// Can one walk straight from a to b?
+function clearLine(list, a, b) {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / .2);
+  for (let k = 1; k < n; k++) if (!free(list, a.x + (b.x - a.x) * k / n, a.z + (b.z - a.z) * k / n)) return false;
+  return true;
+}
+// Keep only the points where the way really turns.
+function straighten(list, all) {
+  const out = []; let i = 0; while (i < all.length - 1) { let j = all.length - 1; while (j > i + 1 && !clearLine(list, all[i], all[j])) j--; out.push(all[j]); i = j; } return out;
 }
 // Waypoints from one place to within `reach` of another, or null when there is no way.
 export function findPath(from, to, reach = .8, list = activeSolids()) {
-  const f = flood(from, list, p => Math.hypot(p.x - to.x, p.z - to.z) <= reach); if (f.found < 0) return null;
-  const all = []; for (let i = f.found; i >= 0; i = f.back[i]) all.unshift(f.at(i));
-  // drop the points between which one can walk straight
-  const clear = (a, b) => { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / .2); for (let k = 1; k < n; k++) if (!free(list, a.x + (b.x - a.x) * k / n, a.z + (b.z - a.z) * k / n)) return false; return true; };
-  const out = []; let i = 0; while (i < all.length - 1) { let j = all.length - 1; while (j > i + 1 && !clear(all[i], all[j])) j--; out.push(all[j]); i = j; }
-  return out;
+  const s = search(from, to, reach, list); return s.there ? straighten(list, s.cells) : null;
+}
+// Waypoints for somebody with a job to do: right to the spot if one can stand there, otherwise as near as one can get.
+export function route(from, to, list = activeSolids()) {
+  const end = { x: to.x, z: to.z }, open = free(list, to.x, to.z);
+  if (open && clearLine(list, from, end)) return [end];
+  const s = search(from, to, CELL * .71, list); if (!s.cells.length) return [end];
+  return straighten(list, [{ x: from.x, z: from.z }, ...s.cells, ...(open && s.there ? [end] : [])]);
 }
 
 // The open spot nearest to (x,z) that can be walked to from the ranger station, outdoors: where fast travel sets people down.

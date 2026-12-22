@@ -52,6 +52,7 @@ function save(){if(frozen)return;try{localStorage.setItem(SAVE_KEY,JSON.stringif
 function saveJournal(){if(frozen)return;const data=journal.serialize();try{localStorage.setItem(JOURNAL_KEY,JSON.stringify(data))}catch{for(const e of Object.values(data.entries))for(const p of e.photos)p.img=null;try{localStorage.setItem(JOURNAL_KEY,JSON.stringify(data))}catch{}}}
 addEventListener('pagehide',()=>{save();saveJournal()});document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 const world=createWorld($('world'));
+ops.setRoute(world.staffRoute);
 const audio=createAudio();
 for(const ev of ['pointerdown','keydown'])addEventListener(ev,()=>audio.resume(),{once:true,passive:true});
 document.addEventListener('click',e=>{if(e.target.closest('[data-p=shot]'))audio.sfx('shutter');else if(e.target.closest('button'))audio.sfx('click')},true);

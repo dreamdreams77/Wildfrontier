@@ -167,10 +167,19 @@ export function createOperations(sanct){
  }
  function dismiss(id){const i=state.staff.findIndex(m=>m.id===id);if(i<0)return {ok:false,message:'No such staff member.'};const [m]=state.staff.splice(i,1);say(m.name+' left the team.');return {ok:true,message:m.name+' has left the team.',removedId:id}}
  const wagesPerDay=()=>state.staff.reduce((n,m)=>n+ROLES[m.role].wage+(m.skill-1)*8,0);
+ // The world can supply a way round trees, water and fences: route(from,to) gives waypoints. Without it staff walk straight.
+ let route=null;const ways=new WeakMap();   // kept beside the staff records so it never ends up in a save
+ const setRoute=fn=>{route=fn};
  function step(m,tx,tz,dt){
-  const dx=tx-m.x,dz=tz-m.z,d=Math.hypot(dx,dz),sp=(2.4+m.skill*.5)*effort(m)*dt;
-  if(d<=sp+.01){m.x=tx;m.z=tz;return true}
-  m.x+=dx/d*sp;m.z+=dz/d*sp;m.heading=Math.atan2(dx,dz);return false;
+  let way=ways.get(m);
+  if(!way||way.x!==tx||way.z!==tz)ways.set(m,way={x:tx,z:tz,to:route?route(m,{x:tx,z:tz}):[{x:tx,z:tz}]});
+  let sp=(2.4+m.skill*.5)*effort(m)*dt;
+  while(way.to.length){
+   const dx=way.to[0].x-m.x,dz=way.to[0].z-m.z,d=Math.hypot(dx,dz);if(d>.01)m.heading=Math.atan2(dx,dz);
+   if(d>sp+.01){m.x+=dx/d*sp;m.z+=dz/d*sp;return false}
+   m.x=way.to[0].x;m.z=way.to[0].z;sp=Math.max(0,sp-d);way.to.shift();
+  }
+  return true;
  }
  const effort=m=>.6+.4*Math.min(1,(m.energy??100)/100)*(.75+.25*Math.min(1,(m.morale??70)/70));   // tired or unhappy staff move and work slower
  const providers=[],finishers={};
@@ -255,5 +264,5 @@ export function createOperations(sanct){
  }
  sanct.extend({key:'ops',tick,day,summary,serialize,restore});
 
- return {state,providers,finishers,effort,hire,dismiss,update,place,move,rotate,remove,habitatDetail,habitatScore,setOpen,setPrice,setRestricted,planDay,computeRating,summary,ROLES,BUILD_ITEMS,NEEDS,HUB,PLATFORM_SPOT,capacity,appeal};
+ return {state,setRoute,providers,finishers,effort,hire,dismiss,update,place,move,rotate,remove,habitatDetail,habitatScore,setOpen,setPrice,setRestricted,planDay,computeRating,summary,ROLES,BUILD_ITEMS,NEEDS,HUB,PLATFORM_SPOT,capacity,appeal};
 }
