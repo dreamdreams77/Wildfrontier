@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import {
   canPaint,
-  bodyTexture,
-  clothTexture
+  bodyTexture
 } from './paint.js';
 
 const cache = new Map();
@@ -110,29 +109,6 @@ export function addWind(
   return material;
 }
 
-export const painted = (key, textureFactory, options = {}) => memo(
-  `painted:${key}:${physical}`,
-  () => {
-    const { bump, repeat, ...rest } = options;
-    const map = canPaint && textureFactory
-      ? setupTexture(textureFactory(), repeat || null)
-      : null;
-    const material = surfaceMaterial({
-      roughness: 0.92,
-      metalness: 0,
-      vertexColors: rest.vertexColors ?? false,
-      color: rest.color ?? '#ffffff',
-      map,
-      ...rest
-    });
-    if (bump && map) {
-      material.bumpMap = map;
-      material.bumpScale = bump;
-    }
-    return material;
-  }
-);
-
 export const mats = {
   leaf: () => memo('leaf:green', () => {
     const material = surfaceMaterial({
@@ -156,14 +132,13 @@ export const mats = {
     return addWind(material, { amp: 0.055, freq: 1.15, heightRef: 5 });
   }),
 
-  cloth: () => painted('cloth', clothTexture, {
-    vertexColors: true,
-    roughness: 0.98,
-    sheen: 0.18,
-    sheenRoughness: 0.95
-  }),
-
   plain: () => memo('plain:vc', () => new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.84,
+    metalness: 0
+  })),
+  // people: the same clay, smoothed by a softer thumb so tool marks never read as scars on a face
+  people: () => memo('people:vc', () => new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.84,
     metalness: 0

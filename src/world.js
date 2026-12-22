@@ -281,7 +281,7 @@ export function createWorld(container){
  }
  // Claymation pass: every solid material in the scene becomes plasticine; a slow sweep catches anything added later.
  let lastClaySweep=-9;
- const clayOpts=o=>o.name==='ground'?{boil:0,scale:.3,strength:.9,soft:.55,rim:.08}:o.isInstancedMesh?{boil:0,scale:.6,strength:.4,soft:.6,rim:.1}:o.isSkinnedMesh?{boil:.01,scale:.7,strength:.6,soft:1,rim:.35}:{boil:.014,scale:.34,strength:.8,soft:.45,rim:.25};
+ const clayOpts=o=>o.name==='ground'?{boil:0,scale:.3,strength:.9,soft:.55,rim:.08}:o.isInstancedMesh?{boil:0,scale:.6,strength:.4,soft:.6,rim:.1}:o.isSkinnedMesh?o.material===mats.people()?{boil:.006,scale:.45,strength:.2,soft:1,rim:.35}:{boil:.01,scale:.7,strength:.6,soft:1,rim:.35}:{boil:.014,scale:.34,strength:.8,soft:.45,rim:.25};
  function claySweep(){if(clayOn)clayifyTree(scene,clayOpts);scene.traverse(o=>{if(o.isSkinnedMesh)o.castShadow=tier.charShadows})}claySweep();
  // Draw everything once, wherever it is, so shaders, textures and shapes are ready before the player walks up to them.
  function warmUp(){

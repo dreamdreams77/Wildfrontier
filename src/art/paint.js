@@ -30,13 +30,6 @@ function strokes(ctx,w,h,r,{colors,count,len=[6,16],width=[1.5,3.5],alpha=[.25,.
 const memo=(key,fn)=>{if(!canPaint)return null;if(!cache.has(key))cache.set(key,fn());return cache.get(key)};
 const S=n=>Math.max(64,Math.min(768,Math.round(n*SCALE)));
 
-export const clothTexture=()=>memo('cloth',()=>{
- const w=S(128),h=S(128),c=cv(w,h),x=c.getContext('2d'),r=rng(91);
- x.fillStyle='#ffffff';x.fillRect(0,0,w,h);
- x.strokeStyle='rgba(0,0,0,.09)';x.lineWidth=1;for(let i=0;i<w;i+=3){x.beginPath();x.moveTo(i,0);x.lineTo(i,h);x.stroke()}for(let i=0;i<h;i+=3){x.beginPath();x.moveTo(0,i);x.lineTo(w,i);x.stroke()}
- strokes(x,w,h,r,{colors:[[0,0,0],[255,255,255]],count:300,len:[6,16],width:[1,2],alpha:[.03,.09]});
- return toTex(c);
-});
 export const waterNormal=()=>memo('waterN',()=>{
  const n=S(256),c=cv(n,n),x=c.getContext('2d'),id=x.createImageData(n,n),d=id.data;
  const H=(i,j)=>fbm(i/n*6,j/n*6,0,4,5,6)+fbm(i/n*14,j/n*14,0,2,9,14)*.35;

@@ -176,7 +176,7 @@ body.photo .topbar{display:none}
 .b-chips .b-show{background:#c0ce98;color:#1c2b20;font:600 9px 'DM Mono';letter-spacing:.8px;padding:6px 9px}
 
 /* 3D-rendered portraits and icons */
-#animalPortrait.has-art{background-size:cover;background-repeat:no-repeat;background-position:center;background-color:#202a23}
+#animalPortrait.has-art{background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#101813}
 .p-img{width:34px;height:34px;border-radius:50%;object-fit:cover;background:#cfe0c0;vertical-align:middle;margin-right:4px}
 .s-species span .p-img{width:38px;height:38px;margin:0}
 .s-res-head .p-img{width:28px;height:28px}
@@ -224,7 +224,7 @@ body.photo #tutorial,body.building #tutorial{display:none}
 .roster-dot[data-kind="riverOtter"],.roster-dot[data-kind="beaver"]{background:radial-gradient(circle at 35% 30%,#b59a7b,#604834 60%,#2d2822)}
 .roster-dot[data-kind="owl"],.roster-dot[data-kind="whoopingCrane"],.roster-dot[data-kind="woodDuck"]{background:radial-gradient(circle at 35% 30%,#e4e2d3,#80909a 55%,#313b3d)}
 .roster-copy{min-width:0;text-align:left}.roster-copy b{display:block;font:600 9px 'DM Sans';color:#e5e7da;overflow:hidden;text-overflow:ellipsis}.roster-copy small{display:block;margin-top:2px;font:7px 'DM Mono';letter-spacing:.65px;color:#929e8d;overflow:hidden;text-overflow:ellipsis}
-.animal-portrait.has-art{height:142px;box-shadow:inset 0 0 0 1px #ffffff12,0 10px 24px #0003}
+.animal-portrait.has-art{height:168px;box-shadow:inset 0 0 0 1px #ffffff12,0 10px 24px #0003}
 .quick-btn{font-size:9px;letter-spacing:.9px}.quick-btn .lbl{position:relative;top:-.5px}
 @media(max-width:760px),(pointer:coarse) and (max-height:500px){.species-roster{grid-template-columns:1fr 1fr}.species-roster button{grid-template-columns:23px 1fr;padding:5px}.roster-dot{width:22px;height:22px}.animal-portrait.has-art{height:108px}}
 
