@@ -140,7 +140,8 @@ export function createWorld(container){
   let moving=false;const rv=ranger.userData.vel||(ranger.userData.vel=new THREE.Vector3());
   if(ranger.userData.rescueTarget){const toward=ranger.userData.rescueTarget.clone().sub(ranger.position);toward.y=0;if(toward.length()>.8){toward.normalize();ranger.position.addScaledVector(toward,dt*2.2);ranger.rotation.y=Math.atan2(toward.x,toward.z);moving=true}else{ranger.userData.rescueTarget=null;ranger.userData.carrying=true}}
   let dx=0,dz=0;if(keys.forward)dz-=1;if(keys.back)dz+=1;if(keys.left)dx-=1;if(keys.right)dx+=1;
-  const want=new THREE.Vector3();if(dx||dz){want.set(dx,0,dz).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw)}
+  const want=new THREE.Vector3();if(keys.stick){dx=keys.stick.x;dz=keys.stick.y}   // touch: any direction, not just eight
+  if(dx||dz){want.set(dx,0,dz).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw)}
   // acceleration-limited velocity: eases into a walk, brakes to a stop, and never slides
   const sp0=rv.length(),spT=(dx||dz)?4.2:0;const sp1=approachSpeed(sp0,spT,16,22,dt);
   if(dx||dz){rv.lerp(want.multiplyScalar(Math.max(sp1,.01)),1-Math.exp(-14*dt));if(rv.length()>.01)rv.setLength(sp1)}else if(sp0>0){rv.multiplyScalar(sp0>0?sp1/sp0:0)}
@@ -210,7 +211,7 @@ export function createWorld(container){
   if(u.inView!==false)u.rig.update(dt,{moving,anim,sleeping:lying,dozing:!resting,alert:!!u.alert||mind.fear>.45,fear:mind.fear,swim,flying,speedScale:run?1.9:Math.max(.5,(u.vel||0)/(u.speed||.45)),run});
  }
  let snapT=0,ptsT=0;
- function update(dt,keys){const t=clock.elapsedTime;snapT-=dt;ptsT-=dt;if(snapT<=0){snapshotOthers();snapT=.25}if(ptsT<=0){cachedPoints=pointsFor();ptsT=1}const px=ranger.position.x,pz=ranger.position.z;updateRanger(dt,keys);rangerMoving=Math.hypot(ranger.position.x-px,ranger.position.z-pz)>.001||!!(keys.forward||keys.back||keys.left||keys.right);for(let i=0;i<animals.length;i++)updateAnimal(animals[i],i,dt,t)}
+ function update(dt,keys){const t=clock.elapsedTime;snapT-=dt;ptsT-=dt;if(snapT<=0){snapshotOthers();snapT=.25}if(ptsT<=0){cachedPoints=pointsFor();ptsT=1}const px=ranger.position.x,pz=ranger.position.z;updateRanger(dt,keys);rangerMoving=Math.hypot(ranger.position.x-px,ranger.position.z-pz)>.001||!!(keys.stick||keys.forward||keys.back||keys.left||keys.right);for(let i=0;i<animals.length;i++)updateAnimal(animals[i],i,dt,t)}
  function nearResearchCentre(){return ranger.position.distanceTo(new THREE.Vector3(-21,0,-7))<7.5}
  function setAnimalStage(id,stage){const a=animals.find(x=>x.userData.id===id);if(!a)return false;a.userData.stage=stage;if(stage==='stabilized'){a.userData.rescuePose=true;a.userData.animation='rescue';a.userData.animationTime=2.2;a.userData.destination=null;ranger.userData.rescueTarget=a.position.clone()}else if(stage==='rehabilitating'||stage==='released'){a.userData.rescuePose=false;a.userData.animation='idle';a.rotation.z=0;ranger.userData.rescueTarget=null;ranger.userData.carrying=false}if(stage==='rehabilitating'){a.userData.destination=new THREE.Vector3(-10.3,0,6.1);a.userData.recovery=true;a.userData.animation='rescue';a.userData.animationTime=3.1}else if(stage==='released'){a.userData.destination=a.userData.home.clone();a.userData.recovery=false}else if(stage==='sighted'||stage==='assessed'){a.userData.destination=a.userData.home.clone();a.userData.recovery=false}return true}
  function setAnimalAction(id,action){const a=animals.find(x=>x.userData.id===id);if(!a)return false;a.userData.animation=action==='feed'?'feed':action==='quiet'?'rest':'idle';a.userData.animationTime=action==='feed'?2.4:action==='quiet'?5:1.2;if(action==='quiet'){a.userData.sleeping=true;a.rotation.z=.025}return true}
@@ -242,7 +243,7 @@ export function createWorld(container){
  // shadow map: redrawn on a timer, or on Low only when the sun or the scenery changes
  renderer.shadowMap.autoUpdate=false;let shadowWait=0,shadowDirty=3;
  const redrawShadows=()=>{shadowDirty=Math.max(shadowDirty,1)};art.ready.then(redrawShadows);
- function shadowTick(dt){shadowWait-=dt;if(shadowDirty>0||(tier.shadowEvery&&shadowWait<=0)||shadowWait<-12){shadowDirty=Math.max(0,shadowDirty-1);shadowWait=tier.shadowEvery;renderer.shadowMap.needsUpdate=true}}
+ function shadowTick(dt){shadowWait-=dt;if(shadowDirty>0||(tier.shadowEvery&&shadowWait<=0)||(shadowWait<-30&&!rangerMoving)){shadowDirty=Math.max(0,shadowDirty-1);shadowWait=tier.shadowEvery;renderer.shadowMap.needsUpdate=true}}
  // characters outside the view keep moving and thinking, but their skeletons rest
  const frustum=new THREE.Frustum(),pv=new THREE.Matrix4(),ball=new THREE.Sphere();
  const restingUpdate=function(force){if(this.userData.inView!==false)THREE.Object3D.prototype.updateMatrixWorld.call(this,force)};
@@ -275,13 +276,20 @@ export function createWorld(container){
  let lastClaySweep=-9;
  const clayOpts=o=>o.name==='ground'?{boil:0,scale:.16,strength:1.1,soft:.55,rim:.08}:o.isInstancedMesh?{boil:0,scale:.6,strength:.4,soft:.6,rim:.1}:o.isSkinnedMesh?{boil:.01,scale:.7,strength:.6,soft:1,rim:.35}:{boil:.014,scale:.34,strength:.8,soft:.45,rim:.25};
  function claySweep(){if(clayOn)clayifyTree(scene,clayOpts);scene.traverse(o=>{if(o.isSkinnedMesh)o.castShadow=tier.charShadows})}claySweep();
- let skip=0;
+ // Draw everything once, wherever it is, so shaders, textures and shapes are ready before the player walks up to them.
+ function warmUp(){
+  const undo=[];scene.traverse(o=>{if(o.isLight||o.userData.hidden)return;undo.push([o,o.visible,o.frustumCulled]);o.visible=true;o.frustumCulled=false});
+  for(const o of shadowCasters())if(o)o.userData.inView=true;
+  shadowDirty=1;shadowTick(0);renderFrame();for(const [o,v,f] of undo){o.visible=v;o.frustumCulled=f}renderFrame();clock.getDelta();
+ }
+ let skip=0,even=1/60;
  function animate(){
-  const dt=Math.min(clock.getDelta(),.05);const t=clock.elapsedTime;
-  update(dt,window.__wildKeys||{});crowd.update(dt);art.update(t,dt,env,ranger.position);contact.update(shadowCasters());updateEmotes(dt);updateHerd(dt);torch.intensity+=((env.night?7:0)-torch.intensity)*Math.min(1,dt*3);if(clayOn)updateClay(t);if(t-lastClaySweep>2){lastClaySweep=t;claySweep()}if((wFrame++&1)===0)rippleUpdate();
+  // steps follow a running average of the frame time: uneven frames would otherwise show up as judder
+  const raw=Math.min(clock.getDelta(),.1);even+=(raw-even)*(raw>even*2.5?1:.15);const dt=Math.min(even,.066);const t=clock.elapsedTime;
+  update(dt,window.__wildKeys||{});crowd.update(dt);art.update(t,dt,env,ranger.position);contact.update(shadowCasters());updateEmotes(dt);updateHerd(dt);torch.intensity+=((env.night?7:0)-torch.intensity)*Math.min(1,dt*3);if(clayOn&&!rangerMoving)updateClay(t);if(t-lastClaySweep>2){lastClaySweep=t;claySweep()}if((wFrame++&1)===0)rippleUpdate();
   // a full-screen panel hides most of the view on phones: draw it only now and then
   const covered=hooks.covered&&hooks.covered();
-  if(covered)resolution.pause();else{const f=governor.tick();if(f)perf.fps=Math.round(f);resolution.tick()}
+  if(covered)resolution.pause();else{const f=governor.tick();if(f)perf.fps=Math.round(f);resolution.tick(undefined,!rangerMoving)}
   if(cine){cine.t+=dt;const k=Math.min(1,cine.t/cine.duration);const e=k*k*(3-2*k);camera.position.copy(cine.P.getPoint(e));camera.lookAt(cine.Lk.getPoint(e));if(k>=1)stopCinematic()}
   if(!covered||skip++%8===0){cullRigs();shadowTick(dt);renderFrame()}requestAnimationFrame(animate);
  }
@@ -289,5 +297,5 @@ export function createWorld(container){
  return {scene,camera,renderer,animals,ranger,addAnimal,removeAnimal,addBuildItem,updateBuildItem,removeBuildItem,selectBuildItem,setBuildMode,setPhotoMode,setZoom,photoSubjects,capture,syncStaff,setVisitors,nearResearchCentre,focusResearchCentre(){following=false;target.set(-21,0,-7);cameraUpdate()},nearClinic(){return ranger.position.distanceTo(new THREE.Vector3(-21,0,5))<6.5},focus(x,z){following=false;target.set(x,0,z);cameraUpdate()},setAnimalStage,setAnimalState,setAnimalAction,setEnvironment,
   setConservationProject(name){redrawShadows();if(name==='nestBoxes')art.nestBoxes.visible=true;if(name==='riparian')art.willow.visible=true;if(name==='cameraTraps')art.cameraTraps.visible=true;if(name==='wetlandExpansion')art.wetland.visible=true;if(name==='meadowCorridor')art.meadow.visible=true;if(name==='highlandReserve')art.highland.visible=true},
   getYaw:()=>yaw,showEmote,setMigration,setViewShift(px){viewShift=Math.max(0,Math.round(px||0));applyViewShift(Math.round(innerWidth),Math.round(innerHeight));camera.updateProjectionMatrix()},playCinematic,stopCinematic,setPlantings,setMarkers,revealAnimal,hideAnimal,setAIPoints(p){dynamicPoints={water:p.water||[],shelter:p.shelter||[],food:p.food||[],enrich:p.enrich||[]};cachedPoints=pointsFor()},setAIHooks(h){Object.assign(hooks,h)},minds:()=>animals.map(a=>({id:a.userData.id,kind:a.userData.kind,behaviour:a.userData.mind&&a.userData.mind.behaviour,fear:a.userData.mind&&a.userData.mind.fear})),
-  setConservationProgress,pick,perf,get tier(){return governor.tier},setQuality(n){governor.set(n);try{localStorage.setItem('wildfrontier.quality',n)}catch{}},art,renderFrame};
+  setConservationProgress,warmUp,pick,perf,get tier(){return governor.tier},setQuality(n){governor.set(n);try{localStorage.setItem('wildfrontier.quality',n)}catch{}},art,renderFrame};
 }

@@ -20,6 +20,8 @@ import { createAudio } from './audio.js';
 import { createActivities, ACTIVITY_LABEL } from './activities.js';
 import { mountIntro, mountTutorial, shouldPlayIntro } from './intro.js';
 import { mountPhoneUI, isPhone } from './phone-ui.js';
+import { makeSaveFile, readSaveFile, applySaveFile, MAX_SAVE_BYTES } from './savefile.js';
+import { registerOffline } from './offline.js';
 import { createDirector } from './director.js';
 import { mountMissionsUI, eventCardHtml } from './missions-ui.js';
 import { ensureProfile, bondLabel, temperamentLabel } from './ai.js';
@@ -45,8 +47,9 @@ const activities=createActivities(sim,sanct,journal,rescue,{nearbyKinds:(x,z,r)=
 const JOURNAL_KEY='wildfrontier.journal.v1';
 try{const raw=localStorage.getItem(SAVE_KEY);if(raw){let ok=false;try{ok=sanct.restore(JSON.parse(raw))}catch{}if(!ok){try{localStorage.setItem(SAVE_KEY+'.backup',raw)}catch{}console.warn('Saved sanctuary could not be loaded; starting fresh (the old save was kept as a backup).')}}}catch{}
 try{const raw=localStorage.getItem(JOURNAL_KEY);if(raw)journal.restore(JSON.parse(raw))}catch{}
-function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(sanct.serialize()))}catch{}}
-function saveJournal(){const data=journal.serialize();try{localStorage.setItem(JOURNAL_KEY,JSON.stringify(data))}catch{for(const e of Object.values(data.entries))for(const p of e.photos)p.img=null;try{localStorage.setItem(JOURNAL_KEY,JSON.stringify(data))}catch{}}}
+let frozen=false;   // set while a loaded file replaces the current game, so the old one is not written back over it
+function save(){if(frozen)return;try{localStorage.setItem(SAVE_KEY,JSON.stringify(sanct.serialize()))}catch{}}
+function saveJournal(){if(frozen)return;const data=journal.serialize();try{localStorage.setItem(JOURNAL_KEY,JSON.stringify(data))}catch{for(const e of Object.values(data.entries))for(const p of e.photos)p.img=null;try{localStorage.setItem(JOURNAL_KEY,JSON.stringify(data))}catch{}}}
 addEventListener('pagehide',()=>{save();saveJournal()});document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 const world=createWorld($('world'));
 const audio=createAudio();
@@ -76,16 +79,16 @@ addEventListener('keyup',e=>{if(keyMap[e.code])keys[keyMap[e.code]]=false});
 // A quick tap still selects, a quick drag still looks around, and two fingers still pinch to zoom.
 (function touchWalk(){const el=$('world'),HOLD=230,SLOP=10,DEAD=26;let id=null,x0=0,y0=0,walking=false,timer=0,fx=0,fy=0;
  const ring=document.createElement('div');ring.className='walk-ring';document.body.appendChild(ring);
- const clear=()=>{keys.left=keys.right=keys.forward=keys.back=false};
+ const clear=()=>{keys.stick=null};
  function steer(){const p=world.ranger.position.clone();p.y=.9;p.project(world.camera);const sx=(p.x*.5+.5)*innerWidth,sy=(-p.y*.5+.5)*innerHeight,dx=fx-sx,dy=fy-sy,len=Math.hypot(dx,dy);
-  if(len<DEAD){clear();return}const nx=dx/len,ny=dy/len,t=.38;keys.left=nx<-t;keys.right=nx>t;keys.forward=ny<-t;keys.back=ny>t}
+  if(len<DEAD){clear();return}keys.stick={x:dx/len,y:dy/len}}
  function show(){ring.style.transform='translate('+fx+'px,'+fy+'px)';ring.classList.add('on')}
  function stop(){clearTimeout(timer);if(walking){walking=false;window.__wildWalking=false;clear();ring.classList.remove('on')}id=null}
  el.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;if(id!==null){stop();return}id=e.pointerId;x0=fx=e.clientX;y0=fy=e.clientY;clearTimeout(timer);
   timer=setTimeout(()=>{if(id===null||document.body.classList.contains('intro'))return;walking=true;window.__wildWalking=true;show();steer()},HOLD)},{passive:true});
  el.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;fx=e.clientX;fy=e.clientY;if(walking){show();steer();return}if(Math.abs(fx-x0)+Math.abs(fy-y0)>SLOP)clearTimeout(timer)},{passive:true});
  for(const ev of['pointerup','pointercancel'])el.addEventListener(ev,e=>{if(e.pointerId===id)stop()},{passive:true});
- setInterval(()=>{if(walking)steer()},120);
+ (function follow(){if(walking)steer();requestAnimationFrame(follow)})();
 })();
 const panel=$('inspectPanel');let tool='observe';
 function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),2600)}
@@ -199,10 +202,19 @@ $('missionBtn').addEventListener('click',()=>{buildUI.close();sanctUI.close();ex
 $('buildBtn').addEventListener('click',()=>{sanctUI.close();exploreUI.close();missionsUI.close();exploreUI.exitPhoto();buildUI.open()});
 $('journalBtn').addEventListener('click',()=>{buildUI.close();sanctUI.close();exploreUI.exitPhoto();exploreUI.openJournal()});
 $('photoBtn').addEventListener('click',()=>{buildUI.close();sanctUI.close();exploreUI.togglePhoto()});
-const sanctUI=mountSanctuaryUI({sim,sanct,ops,mgmt,release,social,stories,seasons,rating,world,toast,portraits,focusAnimal,openRecord,openBuild:()=>buildUI.open(),afterChange:()=>{renderHud();const a=sim.selected();if(!panel.classList.contains('hidden'))renderAnimal(a);save()}});
+const sanctUI=mountSanctuaryUI({files:{exportGame:()=>files.exportGame(),importGame:()=>files.importGame()},sim,sanct,ops,mgmt,release,social,stories,seasons,rating,world,toast,portraits,focusAnimal,openRecord,openBuild:()=>buildUI.open(),afterChange:()=>{renderHud();const a=sim.selected();if(!panel.classList.contains('hidden'))renderAnimal(a);save()}});
+const files={
+ exportGame(){save();saveJournal();const f=makeSaveFile(localStorage);if(!f){toast('There is nothing to save yet.');return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([f.text],{type:'application/json'}));a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);toast('Saved to '+f.name)},
+ importGame(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.id='saveFileInput';i.hidden=true;document.body.appendChild(i);
+  i.addEventListener('cancel',()=>i.remove());i.addEventListener('change',async()=>{const f=i.files[0];i.remove();if(!f)return;let text='';try{if(f.size>MAX_SAVE_BYTES)throw 0;text=await f.text()}catch{}
+   const r=readSaveFile(text,d=>createSanctuary(createSimulation()).restore(d));if(!r.ok){toast(r.message);return}
+   if(!confirm('Load the game saved on '+r.when+' (day '+r.day+', '+r.animals+' safari animals)? It replaces the game on this device.'))return;
+   save();saveJournal();frozen=true;if(applySaveFile(localStorage,r))location.reload();else{frozen=false;toast('This device is out of storage, so the file could not be loaded. Your game is unchanged.')}});i.click()},
+};
 $('sanctBtn').addEventListener('click',()=>{buildUI.close();missionsUI.close();exploreUI.close();exploreUI.exitPhoto();sanctUI.open('overview')});
 $('moneyChip').addEventListener('click',()=>{buildUI.close();missionsUI.close();exploreUI.close();exploreUI.exitPhoto();sanctUI.close();sanctUI.open('budget')});
-mountPhoneUI({world,toast,onReserve:()=>renderHud()});
+mountPhoneUI({world,toast,files,onReserve:()=>renderHud()});
 world.setAIHooks({covered:()=>isPhone()&&!!document.querySelector('.sanctuary-panel:not(.quiz-panel):not(.event-panel)')});
 const speedButtons=[...document.querySelectorAll('#speedCtl button')];
 speedButtons.forEach(b=>b.addEventListener('click',()=>{speed=Number(b.dataset.speed);speedButtons.forEach(x=>x.classList.toggle('on',x===b));toast(speed===0?'Time paused':'Time speed '+({4:'×1',15:'×4',45:'×12'}[speed]||speed))}));
@@ -214,4 +226,7 @@ function frame(now){const dt=Math.min(.25,(now-prev)/1000);prev=now;acc+=dt*spee
  if(now-lastSave>10000){lastSave=now;save()}
  requestAnimationFrame(frame)}
 sim.animals.forEach(a=>{world.setAnimalStage(a.id,a.stage);world.setAnimalState(a.id,a)});world.setEnvironment(sim.phase,sim.weather.name);renderAnimal(sim.selected());renderHud();if(isPhone())panel.classList.add('hidden');document.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();document.body.classList.toggle('rail-open')});requestAnimationFrame(frame);
-setTimeout(()=>$('loading').classList.add('done'),1250);
+{const started=performance.now(),ready=()=>setTimeout(()=>$('loading').classList.add('done'),Math.max(0,1250-(performance.now()-started)));let done=false;
+ const go=()=>{if(done)return;done=true;requestAnimationFrame(()=>{try{world.warmUp()}catch(e){console.warn('warm-up',e)}ready()})};world.art.ready.then(go,go);setTimeout(go,6000)}
+
+registerOffline({toast,button:document.getElementById('installBtn')});

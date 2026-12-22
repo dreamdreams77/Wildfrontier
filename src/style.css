@@ -292,6 +292,7 @@ body.photo #clayFilm .cf-grain{opacity:.05}
  .more-grid .lbl{display:block;font:600 12px 'DM Sans',sans-serif;letter-spacing:0;text-transform:capitalize}
  .more-grid .icon-button::after{font:600 12px 'DM Sans',sans-serif}.more-grid #mapBtn::after{content:'Map'}.more-grid #soundBtn::after{content:'Sound'}
  .more-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;font-size:14px}
+ #installBtn:not([hidden]){display:block;width:100%;margin-top:12px;height:46px;border:0;border-radius:10px;background:#c0ce98;color:#1c2b20;font:600 14px 'DM Sans',sans-serif}#offlineNote{margin:10px 0 0;font-size:12px}#offlineNote:empty{display:none}
  .more-row .speed-ctl button{height:40px;min-width:44px;padding:0 10px;font:600 11px 'DM Sans',sans-serif}
  .right-panel{bottom:calc(74px + env(safe-area-inset-bottom));max-height:46vh;border-radius:16px;overflow-y:auto;transition:transform .2s}
  .right-panel.hidden{transform:translateY(120%)}

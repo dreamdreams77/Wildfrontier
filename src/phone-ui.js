@@ -4,12 +4,14 @@ const PHONE='(max-width:760px),(pointer:coarse) and (max-height:500px)';   // sa
 export const isPhone=()=>matchMedia(PHONE).matches;
 const TIER_NAMES=[['low','SMOOTH'],['medium','BALANCED'],['high','DETAILED']];
 
-export function mountPhoneUI({world,onReserve}){
+export function mountPhoneUI({world,files,onReserve}){
  const $=id=>document.getElementById(id),mq=matchMedia(PHONE),more=$('moreBtn');
  const sheet=document.createElement('section');sheet.id='moreSheet';sheet.hidden=true;sheet.setAttribute('role','dialog');sheet.setAttribute('aria-label','More');
  sheet.innerHTML='<header><h2>More</h2><button data-more="close" aria-label="Close">×</button></header><div class="more-grid"></div>'
   +'<div class="more-row"><span>Game speed</span><div class="more-speed"></div></div>'
-  +'<div class="more-row"><span>Graphics</span><div class="speed-ctl more-tier">'+TIER_NAMES.map(([k,l])=>'<button data-tier="'+k+'">'+l+'</button>').join('')+'</div></div>';
+  +'<div class="more-row"><span>Graphics</span><div class="speed-ctl more-tier">'+TIER_NAMES.map(([k,l])=>'<button data-tier="'+k+'">'+l+'</button>').join('')+'</div></div>'
+  +'<div class="more-row"><span>Your game</span><div class="speed-ctl"><button data-file="save">SAVE FILE</button><button data-file="load">LOAD FILE</button></div></div>'
+  +'<button id="installBtn" hidden>Add to home screen</button><p id="offlineNote" class="s-muted"></p>';
  $('app').appendChild(sheet);
  const shut=document.createElement('button');shut.id='closeRail';shut.textContent='×';shut.setAttribute('aria-label','Close reserve page');shut.addEventListener('click',()=>document.body.classList.remove('rail-open'));document.querySelector('.left-rail').prepend(shut);
  const grid=sheet.querySelector('.more-grid');
@@ -28,6 +30,7 @@ export function mountPhoneUI({world,onReserve}){
  reserve.addEventListener('click',()=>{document.body.classList.toggle('rail-open');onReserve()});
  sheet.addEventListener('click',e=>{
   const t=e.target.closest('[data-tier]');if(t){world.setQuality(t.dataset.tier);mark();return}
+  const f=e.target.closest('[data-file]');if(f){setOpen(false);f.dataset.file==='save'?files.exportGame():files.importGame();return}
   if(e.target.closest('[data-more],#journalBtn,#mapBtn,#reserveBtn'))setOpen(false);
  });
  // any other main button, or a tap on the world, puts the sheet and the reserve page away
