@@ -9,5 +9,5 @@ export function footprint(animal) {
   const b = mesh.geometry.boundingBox, s = animal.scale.x, long = (b.max.z - b.min.z) * s / 2;
   // ears and tails are wider and longer than the body, so take a little off
   const r = Math.min(long, Math.max(.12, Math.min((b.max.x - b.min.x) * s / 2 * .9, long * .55)));
-  return { x: 0, z: 0, h: 0, r, half: Math.max(0, long * .96 - r), off: (b.max.z + b.min.z) * s / 2 };
+  return { x: 0, z: 0, h: 0, size: s, r, half: Math.max(0, long * .96 - r), off: (b.max.z + b.min.z) * s / 2 };
 }

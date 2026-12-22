@@ -1,19 +1,26 @@
 import * as THREE from 'three';
 import { makeRole, makeVisitor } from './art/human.js';
-import { clearance, steer, pushOut } from './steer.js';
+import { clearance, steer, pushOut, slipOut } from './steer.js';
 
 // Staff and visitor figures. These are fully rigged people (see art/human.js): positions and tasks are simulated in
 // operations.js, and the figures here only render and animate them.
 export function createStaffLayer(scene){
  const figures=new Map();
- function sync(list,dt){
+ // bodies: the animals, as capsules (see steer.js). A figure follows its simulated position but goes round them.
+ function sync(list,dt,bodies=[]){
   const live=new Set();
   for(const m of list){
    live.add(m.id);let f=figures.get(m.id);
    if(!f){f=makeRole(m.role);f.position.set(m.x,0,m.z);scene.add(f);figures.set(m.id,f)}
-   f.position.x+=(m.x-f.position.x)*Math.min(1,dt*10);f.position.z+=(m.z-f.position.z)*Math.min(1,dt*10);
-   const dh=Math.atan2(Math.sin(m.heading-f.rotation.y),Math.cos(m.heading-f.rotation.y));f.rotation.y+=dh*Math.min(1,dt*8);
-   const walking=m.state==='walk'||m.state==='return';
+   const q=f.position,u=f.userData,dx=m.x-q.x,dz=m.z-q.z,d=Math.hypot(dx,dz);let heading=m.heading;
+   // standing beside the animal they came to see, rather than on top of it
+   const there=bodies.some(o=>clearance(o,m.x,m.z).gap<0&&clearance(o,q.x,q.z).gap<.15);
+   if(d>8){q.x=m.x;q.z=m.z}
+   else if(there)heading=Math.atan2(dx,dz);
+   else if(d>1e-3){const v=steer(u,q.x,q.z,dx/d,dz/d,bodies),s=Math.min(d*Math.min(1,dt*10),.35);q.x+=v.x*s;q.z+=v.z*s;if(d>.6)heading=Math.atan2(v.x,v.z)}
+   pushOut(q,bodies,d>8?Infinity:.4);
+   const dh=Math.atan2(Math.sin(heading-f.rotation.y),Math.cos(heading-f.rotation.y));f.rotation.y+=dh*Math.min(1,dt*8);
+   const walking=!there&&(m.state==='walk'||m.state==='return'||d>.6);
    const pose=m.state==='work'?(m.task&&m.task.kind==='talk'?'talk':'work'):null;
    if(f.userData.inView!==false)f.userData.rig.update(dt,{moving:walking,pose,speedScale:1+(m.skill-1)*.08});
   }
@@ -29,11 +36,6 @@ const spot=(x,z,r,half=0,h=0)=>({x,z,r,half,h});
 // what stands along the loop: trunks, lanterns, the deck, and both pools (long ones lie east-west)
 export const SCENERY=[...[[28,3],[27,-3],[22,-1],[29,13]].map(([x,z])=>spot(x,z,.35)),...[[17.6,2.4],[20.8,3.6],[23.6,4.9],[28.4,10.2],[28.8,4.2],[24.6,-3.6],[21.6,-1.4],[22.6,10.6],[19.4,6.2]].map(([x,z])=>spot(x,z,.22)),
  spot(26,4.8,1.45,.5,Math.PI/2),spot(25.5,8.2,1.5,.6,Math.PI/2),spot(31,7,3.1,1.1,Math.PI/2)];
-// Which way to slip along an animal: off to the side when at its nose or tail, otherwise towards the nearer end.
-function slipSide(o,c,q){
- const ax=Math.sin(o.h),az=Math.cos(o.h),along=c.nx*ax+c.nz*az,turn=c.nx*az-c.nz*ax;
- return (Math.abs(along)>.5?-along*turn:((q.x-o.x)*ax+(q.z-o.z)*az)*turn)<0?-1:1;
-}
 export function createCrowd(scene){
  const people=[];const root=new THREE.Group();scene.add(root);
  function spawn(i){
@@ -62,9 +64,7 @@ export function createCrowd(scene){
      const v=steer(p,q.x,q.z,dx/d,dz/d,solid),s=Math.min(d,p.speed*dt);q.x+=v.x*s;q.z+=v.z*s;face=Math.atan2(v.x,v.z)}}
    pushOut(q,solid,p.fresh?Infinity:2.4*dt);p.fresh=false;   // step aside for a passing animal, but stay inside the fence
 q.x=Math.max(FENCE,q.x);
-   // squeezed between two animals, or against the fence: slip out sideways
-   let tight=null,gap=-.02;for(const o of bodies){const c=clearance(o,q.x,q.z);if(c.gap<gap){gap=c.gap;tight={o,c}}}
-   if(tight){p.slip=p.slip||slipSide(tight.o,tight.c,q);q.x=Math.max(FENCE,q.x-tight.c.nz*p.slip*2.4*dt);q.z+=tight.c.nx*p.slip*2.4*dt}else p.slip=0;
+   slipOut(p,q,bodies,2.4*dt);q.x=Math.max(FENCE,q.x);   // squeezed between two animals, or against the fence
    const went=Math.hypot(q.x-x0,q.z-z0),moving=went>.25*dt;
    if(face!==null)p.f.rotation.y+=Math.atan2(Math.sin(face-p.f.rotation.y),Math.cos(face-p.f.rotation.y))*Math.min(1,dt*6);
    if(p.f.userData.inView!==false)p.f.userData.rig.update(dt,{moving,pose:moving?null:p.pose,speedScale:.8});
