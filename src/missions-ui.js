@@ -60,7 +60,7 @@ export function mountMissionsUI({rescue,director,activities,events,sanct,world,t
   if(t.dataset.mt){tab=t.dataset.mt;render();return}
   const a=t.dataset.m,id=t.dataset.id;
   if(a==='accept'){const r=rescue.accept(id);toast(r.message);afterChange();render()}
-  else if(a==='go'){const c=rescue.caseOf(id);if(c){world.ranger.position.set(c.pos.x+9,0,c.pos.z+8);world.focus(c.pos.x,c.pos.z);close();toast('You are near the search area. Look for the orange clue markers.')}}
+  else if(a==='go'){const c=rescue.caseOf(id);if(c){world.placeRanger(c.pos.x+9,c.pos.z+8);world.focus(c.pos.x,c.pos.z);close();toast('You are near the search area. Look for the orange clue markers.')}}
   else if(a==='assess'){actions.assess(id);render()}
   else if(a==='handle'){actions.handle(id,t.dataset.an,t.dataset.ap);render()}
   else if(a==='transport'){actions.transport(id,t.dataset.an);render()}

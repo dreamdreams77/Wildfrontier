@@ -15,6 +15,7 @@ import { setTextureScale } from './art/paint.js';
 import { setPhysical, mats } from './art/materials.js';
 import { createStaffLayer, createCrowd } from './npcs.js';
 import { bumps, clearance, steer, pushOut, slipOut } from './steer.js';
+import { BOUNDS, activeSolids, bridgeAt, builtSolid, leaveCreek, deckHeight, findPath, landing } from './solids.js';
 import { footprint } from './art/footprint.js';
 import { createBrain, profileOf, CALLS } from './ai.js';
 import { damp as dampM, approachSpeed, turnToward, avoid } from './motion.js';
@@ -136,14 +137,27 @@ export function createWorld(container){
  function setPlantings(list){for(const p of list){let o=plantMap.get(p.id);if(!o){o=makeOak(p.id.length*7+Math.round(p.x),{scale:.3,detail:.4});o.position.set(p.x,0,p.z);plantGroup.add(o);plantMap.set(p.id,o)}o.scale.setScalar(.25+p.growth*1.0)}}
  function removeAnimal(id){const i=animals.findIndex(a=>a.userData.id===id);if(i<0)return false;const [a]=animals.splice(i,1);scene.remove(a);return true}
 
+ // scenery the ranger cannot walk through, refreshed now and then because the player builds and plants
+ let scenery=[],sceneryT=0;
+ function trackScenery(dt){if((sceneryT-=dt)>0)return;sceneryT=.5;
+  const built=[...buildItems.values()].map(m=>builtSolid(m.userData.type,m.position.x,m.position.z,m.rotation.y));
+  for(const o of plantMap.values())built.push({x:o.position.x,z:o.position.z,r:.4*o.scale.x,half:0,h:0});
+  scenery=activeSolids(built.filter(Boolean))}
+ function placeRanger(x,z){sceneryT=0;trackScenery(0);const p=landing(x,z,scenery);ranger.position.set(p.x,0,p.z);ranger.userData.vel?.set(0,0,0)}
+ const _was={x:0,z:0},walk={slip:0,side:0};
  const _d=new THREE.Vector3();const damp=(c,tg,r,dt)=>c+(tg-c)*(1-Math.exp(-r*dt));
  function turnTo(obj,heading,rate,dt){const by=Math.atan2(Math.sin(heading-obj.rotation.y),Math.cos(heading-obj.rotation.y))*Math.min(1,dt*rate);if(obj.userData.destination||!inTheWay(obj,0,0,by))obj.rotation.y+=by}
  function updateRanger(dt,keys){
   let moving=false;const rv=ranger.userData.vel||(ranger.userData.vel=new THREE.Vector3());
-  if(ranger.userData.rescueTarget){const toward=ranger.userData.rescueTarget.clone().sub(ranger.position);toward.y=0;const rt=ranger.userData.rescueTarget,rq=ranger.position,far=toward.length();
-   // there once within reach, or as close as the animal's own body allows
+  trackScenery(dt);const rq=ranger.position;_was.x=rq.x;_was.z=rq.z;
+  if(ranger.userData.rescueTarget){const rt=ranger.userData.rescueTarget,far=Math.hypot(rt.x-rq.x,rt.z-rq.z);
+   // walk there by the bridges and round the trees; `way` is worked out once for each target
+   if(walk.to!==rt){walk.to=rt;walk.way=findPath(rq,rt,.8,scenery)||[];walk.time=0}
+   walk.time+=dt;while(walk.way.length>1&&Math.hypot(walk.way[0].x-rq.x,walk.way[0].z-rq.z)<.35)walk.way.shift();
+   const go=walk.way.length>1?walk.way[0]:rt,gx=go.x-rq.x,gz=go.z-rq.z,gl=Math.hypot(gx,gz)||1;
+   // there once within reach, or as close as the animal's own body allows; never keep the player waiting for long
    const beside=far<3&&bodies.some(o=>clearance(o,rt.x,rt.z).gap<0&&clearance(o,rq.x,rq.z).gap<.1);
-   if(far>.8&&!beside){const v=steer(ranger.userData,rq.x,rq.z,toward.x/far,toward.z/far,bodies);rq.x+=v.x*dt*2.2;rq.z+=v.z*dt*2.2;ranger.rotation.y=Math.atan2(v.x,v.z);moving=true}else{ranger.userData.rescueTarget=null;ranger.userData.carrying=true}}
+   if(far>.8&&!beside&&walk.time<40){const v=steer(ranger.userData,rq.x,rq.z,gx/gl,gz/gl,bodies);rq.x+=v.x*dt*2.2;rq.z+=v.z*dt*2.2;ranger.rotation.y=Math.atan2(v.x,v.z);moving=true}else{ranger.userData.rescueTarget=walk.to=null;ranger.userData.carrying=true}}
   let dx=0,dz=0;if(keys.forward)dz-=1;if(keys.back)dz+=1;if(keys.left)dx-=1;if(keys.right)dx+=1;
   const want=new THREE.Vector3();if(keys.stick){dx=keys.stick.x;dz=keys.stick.y}   // touch: any direction, not just eight
   if(dx||dz){want.set(dx,0,dz).normalize().applyAxisAngle(new THREE.Vector3(0,1,0),yaw)}
@@ -152,9 +166,13 @@ export function createWorld(container){
   if(dx||dz){rv.lerp(want.multiplyScalar(Math.max(sp1,.01)),1-Math.exp(-14*dt));if(rv.length()>.01)rv.setLength(sp1)}else if(sp0>0){rv.multiplyScalar(sp0>0?sp1/sp0:0)}
   const spd=rv.length();
   if(spd>.05)ranger.position.addScaledVector(rv,dt);
-  // animals are solid: stop against them, and slide along if the player keeps pushing
-  pushOut(ranger.position,bodies,(spd+2.4)*dt);if(spd>1)slipOut(ranger.userData,ranger.position,bodies,1.6*dt,.02);else ranger.userData.slip=0;
-  if(spd>.05){ranger.position.x=THREE.MathUtils.clamp(ranger.position.x,-25,43);ranger.position.z=THREE.MathUtils.clamp(ranger.position.z,-20,22);ranger.rotation.y=turnToward(ranger.rotation.y,Math.atan2(rv.x,rv.z),10,dt);moving=true;following=true}
+  // stop against animals and scenery, and slide along if the player keeps pushing
+  const onDeck=bridgeAt(rq.x,rq.z)>=0;if(!onDeck)walk.jam=0;const solidBodies=onDeck&&walk.jam>1.2?[]:bodies;   // squeeze past an animal that blocks a bridge
+  if(spd>1){const near=o=>o.half<1.5&&Math.abs(o.x-rq.x)<6&&Math.abs(o.z-rq.z)<6;slipOut(walk,rq,[...solidBodies,...scenery.filter(near)],1.6*dt,.02)}else walk.slip=0;
+  pushOut(rq,solidBodies,(spd+2.4)*dt);pushOut(rq,scenery);leaveCreek(rq,_was);pushOut(rq,scenery);
+  if(onDeck&&solidBodies===bodies)walk.jam=spd>1&&Math.hypot(rq.x-_was.x,rq.z-_was.z)<spd*dt*.3?(walk.jam||0)+dt:0;
+  rq.y=dampM(rq.y,deckHeight(rq.x,rq.z),14,dt);
+  if(spd>.05){ranger.position.x=THREE.MathUtils.clamp(ranger.position.x,BOUNDS.x0,BOUNDS.x1);ranger.position.z=THREE.MathUtils.clamp(ranger.position.z,BOUNDS.z0,BOUNDS.z1);ranger.rotation.y=turnToward(ranger.rotation.y,Math.atan2(rv.x,rv.z),10,dt);moving=true;following=true}
   // damped follow camera: glides after the ranger instead of locking to them
   if(following){target.x=dampM(target.x,ranger.position.x,5,dt);target.z=dampM(target.z,ranger.position.z,5,dt)}
   if(Math.abs(distGoal-distance)>.01){distance=dampM(distance,distGoal,7,dt)}
@@ -315,7 +333,7 @@ export function createWorld(container){
   if(!covered||skip++%8===0){cullRigs();shadowTick(dt);renderFrame()}requestAnimationFrame(animate);
  }
  animate();
- return {scene,camera,renderer,animals,ranger,addAnimal,removeAnimal,addBuildItem,updateBuildItem,removeBuildItem,selectBuildItem,setBuildMode,setPhotoMode,setZoom,photoSubjects,capture,syncStaff,setVisitors,nearResearchCentre,placeAnimal,focusResearchCentre(){following=false;target.set(-21,0,-7);cameraUpdate()},nearClinic(){return ranger.position.distanceTo(new THREE.Vector3(-21,0,5))<6.5},focus(x,z){following=false;target.set(x,0,z);cameraUpdate()},setAnimalStage,setAnimalState,setAnimalAction,setEnvironment,
+ return {scene,camera,renderer,animals,ranger,addAnimal,removeAnimal,addBuildItem,updateBuildItem,removeBuildItem,selectBuildItem,setBuildMode,setPhotoMode,setZoom,photoSubjects,capture,syncStaff,setVisitors,placeRanger,nearResearchCentre,placeAnimal,focusResearchCentre(){following=false;target.set(-21,0,-7);cameraUpdate()},nearClinic(){return ranger.position.distanceTo(new THREE.Vector3(-21,0,5))<6.5},focus(x,z){following=false;target.set(x,0,z);cameraUpdate()},setAnimalStage,setAnimalState,setAnimalAction,setEnvironment,
   setConservationProject(name){redrawShadows();if(name==='nestBoxes')art.nestBoxes.visible=true;if(name==='riparian')art.willow.visible=true;if(name==='cameraTraps')art.cameraTraps.visible=true;if(name==='wetlandExpansion')art.wetland.visible=true;if(name==='meadowCorridor')art.meadow.visible=true;if(name==='highlandReserve')art.highland.visible=true},
   getYaw:()=>yaw,showEmote,setMigration,setViewShift(px){viewShift=Math.max(0,Math.round(px||0));applyViewShift(Math.round(innerWidth),Math.round(innerHeight));camera.updateProjectionMatrix()},playCinematic,stopCinematic,setPlantings,setMarkers,revealAnimal,hideAnimal,setAIPoints(p){dynamicPoints={water:p.water||[],shelter:p.shelter||[],food:p.food||[],enrich:p.enrich||[]};cachedPoints=pointsFor()},setAIHooks(h){Object.assign(hooks,h)},minds:()=>animals.map(a=>({id:a.userData.id,kind:a.userData.kind,behaviour:a.userData.mind&&a.userData.mind.behaviour,fear:a.userData.mind&&a.userData.mind.fear})),
   setConservationProgress,warmUp,pick,perf,get tier(){return governor.tier},setQuality(n){governor.set(n);try{localStorage.setItem('wildfrontier.quality',n)}catch{}},art,renderFrame};
