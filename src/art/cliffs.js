@@ -3,31 +3,31 @@ import { blobGeo, xform, merge } from './meshkit.js';
 import { mats } from './materials.js';
 import { rng } from './noise.js';
 
-// Rock outcrops and escarpments: buttresses of chiselled clay standing shoulder to shoulder. Each one is a many-sided
-// column cut into strata, with worn ledges between them, a pale sunlit band near the top and turf rolling over the edge.
+// Rock outcrops and escarpments: buttresses of clay standing shoulder to shoulder. Each is a stack of soft, thumbed bands
+// with a dark crease between them, pressed in where it bulged too far, and turf rolled over the top edge.
 const C=h=>{const c=new THREE.Color(h);return [c.r,c.g,c.b]};
-const STRATA=['#b9a182','#d8c19c','#c4ab8a','#e2cfac','#cdb591','#b7a488'].map(h=>C(h).map((c,i)=>c*[1.75,1.85,2.05][i]))   // lifted: the rock texture multiplies these down;
+const BANDS=['#b28a6c','#c9a583','#a87f69','#d3b592','#bb9478','#9d8078'].map(C);
 const scaleC=(c,k)=>c.map(x=>x*k);
+const MOSS_LO=C('#6d7a3a'),MOSS_HI=C('#a5ae58');
 
 function buttress(rx,h,rz,{seed,moss,layers}){
- const r=rng(seed*97+5),sides=9,ang=[],rad=[];
- for(let i=0;i<sides;i++){ang.push((i+(r()-.5)*.55)/sides*Math.PI*2);rad.push(.86+r()*.24)}
- const lean=[(r()-.5)*.12,(r()-.5)*.1],rows=[];let y=-.25,shrink=1.04;const ledge=()=>.93+r()*.05,off=Math.floor(r()*6);
+ const r=rng(seed*97+5),sides=12,rad=[],P=[],K=[],I=[];
+ for(let i=0;i<sides;i++)rad.push(.9+r()*.2-(r()<.22?.13:0));   // a pinched-in groove here and there
+ const lean=[(r()-.5)*.12,(r()-.5)*.1],off=Math.floor(r()*6);let y=-.25,shrink=1.04;
+ const ring=(yy,s,c,w)=>{for(let i=0;i<=sides;i++){const a=i/sides*Math.PI*2,q=s*rad[i%sides]*w[i%sides];P.push(Math.cos(a)*rx*q+lean[0]*yy,yy+(w[(i+3)%sides]-1)*.7,Math.sin(a)*rz*q+lean[1]*yy);K.push(...c)}};
  for(let l=0;l<layers;l++){
-  const dy=(h+.25)/layers*(.75+r()*.5),c=scaleC(STRATA[(l+off)%6],l===0?.72:.9+r()*.16),wob=()=>rad.map(v=>v*(.97+r()*.06));
-  rows.push({y,s:shrink,w:wob(),c:scaleC(c,.86)},{y:y+dy*.82,s:shrink*.985,w:wob(),c},{y:y+dy*.96,s:shrink*.95,w:wob(),c:scaleC(c,1.1)});
-  y+=dy;shrink*=ledge();
+  const dy=(h+.25)/layers*(.75+r()*.5),c=scaleC(BANDS[(l+off)%6],(l===0?.8:1)*(.94+r()*.12)),w=rad.map(()=>.97+r()*.06);
+  ring(y,shrink*.9,scaleC(c,.5),w);ring(y+dy*.16,shrink*.995,scaleC(c,.9),w);ring(y+dy*.74,shrink*.985,c,w);ring(y+dy*.97,shrink*.9,scaleC(c,1.08),w);
+  y+=dy;shrink*=.93+r()*.05;
  }
- const pos=[],col=[],P=(q,i)=>[Math.cos(ang[i%sides])*rx*q.s*q.w[i%sides]+lean[0]*q.y,q.y,Math.sin(ang[i%sides])*rz*q.s*q.w[i%sides]+lean[1]*q.y];
- const tri=(a,b,c,k)=>{pos.push(...a,...b,...c);col.push(...k,...k,...k)};
- for(let q=0;q<rows.length-1;q++)for(let i=0;i<sides;i++){const A=rows[q],B=rows[q+1],k=scaleC(B.c,.94+((i*7+q*3)%5)*.03);tri(P(A,i),P(B,i),P(B,i+1),k);tri(P(A,i),P(B,i+1),P(A,i+1),k)}
- const t=rows[rows.length-1],mid=[lean[0]*t.y,t.y+.05,lean[1]*t.y];for(let i=0;i<sides;i++)tri(P(t,i),mid,P(t,i+1),t.c);
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(pos.map((_,i)=>i).slice(0,pos.length/3));
- const uv=[];for(let i=0;i<pos.length;i+=3)uv.push((pos[i]+pos[i+2])*.22,pos[i+1]*.22);g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
- const out=[g];
+ const rows=layers*4,n=sides+1;for(let q=0;q<rows-1;q++)for(let i=0;i<sides;i++){const a=q*n+i,b=a+n;I.push(a,b,b+1,a,b+1,a+1)}
+ const top=(rows-1)*n,mid=[lean[0]*y,y+.03,lean[1]*y],o=P.length/3;P.push(...mid);K.push(...K.slice(top*3,top*3+3));for(let i=0;i<sides;i++)I.push(top+i,o,top+i+1);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(K,3));g.setIndex(I);g.computeVertexNormals();
+ const N=g.attributes.normal;for(let q=0;q<rows;q++){const a=q*n,b=a+sides;for(const k of ['X','Y','Z']){const v=(N['get'+k](a)+N['get'+k](b))/2;N['set'+k](a,v);N['set'+k](b,v)}}
+ const out=[g],s=shrink;
  if(moss){   // turf cap that sags over the rim in a few places
-  const cap=blobGeo(rx*t.s*1.07,.2,rz*t.s*1.07,{seg:16,noise:.16,freq:2.4,seed,low:C('#7f8f4a'),high:C('#c4d27e'),squash:.2});out.push(xform(cap,{pos:[mid[0],t.y+.02,mid[2]]}));
-  for(let i=0;i<3;i++){const a=r()*6.28;out.push(xform(blobGeo(.3+r()*.25,.24+r()*.16,.26,{seg:9,noise:.2,seed:seed+i,low:C('#74863f'),high:C('#b9c96f')}),{pos:[mid[0]+Math.cos(a)*rx*t.s*.92,t.y-.06,mid[2]+Math.sin(a)*rz*t.s*.92]}))}
+  out.push(xform(blobGeo(rx*s*1.1,.42,rz*s*1.12,{seg:14,noise:.14,freq:2.4,seed,low:MOSS_LO,high:MOSS_HI,squash:.2}),{pos:[mid[0],y,mid[2]]}));
+  for(let i=0;i<3;i++){const a=r()*6.28;out.push(xform(blobGeo(.32+r()*.25,.26+r()*.18,.3,{seg:9,noise:.14,seed:seed+i,low:MOSS_LO,high:C(['#8f9c4a','#5f8a68','#b1b562'][i])}),{pos:[mid[0]+Math.cos(a)*rx*s*.95,y-.08,mid[2]+Math.sin(a)*rz*s*.95]}))}
  }
  return out;
 }
@@ -43,7 +43,7 @@ export function cliffGeos({w,d,h,seed=1,moss=true}){
  return out;
 }
 export function cliffMesh(list){
- const m=new THREE.Mesh(merge(list),mats.rock());m.castShadow=true;m.receiveShadow=true;return m;
+ const m=new THREE.Mesh(merge(list),mats.plain());m.castShadow=true;m.receiveShadow=true;return m;
 }
 // place a mass's geometries into a parent frame
 export const placed=(geos,{x=0,y=0,z=0,rotY=0})=>geos.map(g=>xform(g,{pos:[x,y,z],rot:[0,rotY,0]}));

@@ -2,13 +2,6 @@ import * as THREE from 'three';
 import {
   canPaint,
   bodyTexture,
-  furTexture,
-  barkTexture,
-  rockTexture,
-  plankTexture,
-  thatchTexture,
-  shingleTexture,
-  plasterTexture,
   clothTexture
 } from './paint.js';
 
@@ -53,38 +46,13 @@ export const bodyMaterial = coat => memo(
   `body:${JSON.stringify(coat)}:${physical}`,
   () => {
     const map = canPaint ? setupTexture(bodyTexture(coat)) : null;
-    const fur = canPaint ? setupTexture(furTexture()) : null;
-    return surfaceMaterial({
-      vertexColors: true,
-      roughness: 0.86,
-      metalness: 0,
-      map,
-      bumpMap: fur,
-      bumpScale: fur ? 0.32 : 0,
-      sheen: 0.42,
-      sheenRoughness: 0.82,
-      sheenColor: new THREE.Color('#d8c8ae'),
-      envMapIntensity: 0.62
-    });
+    return surfaceMaterial({ vertexColors: true, roughness: 0.78, metalness: 0, map, envMapIntensity: 0.62 });
   }
 );
 
 export const limbMaterial = () => memo(
   `limb:${physical}`,
-  () => {
-    const fur = canPaint ? setupTexture(furTexture()) : null;
-    return surfaceMaterial({
-      vertexColors: true,
-      roughness: 0.9,
-      metalness: 0,
-      bumpMap: fur,
-      bumpScale: fur ? 0.26 : 0,
-      sheen: 0.3,
-      sheenRoughness: 0.88,
-      sheenColor: new THREE.Color('#d6c7ae'),
-      envMapIntensity: 0.5
-    });
-  }
+  () => surfaceMaterial({ vertexColors: true, roughness: 0.78, metalness: 0, envMapIntensity: 0.62 })
 );
 
 export const eyeMaterial = () => memo(
@@ -166,13 +134,6 @@ export const painted = (key, textureFactory, options = {}) => memo(
 );
 
 export const mats = {
-  bark: () => painted('bark', barkTexture, {
-    vertexColors: true,
-    bump: 0.72,
-    roughness: 0.98,
-    repeat: 2
-  }),
-
   leaf: () => memo('leaf:green', () => {
     const material = surfaceMaterial({
       vertexColors: true,
@@ -195,39 +156,6 @@ export const mats = {
     return addWind(material, { amp: 0.055, freq: 1.15, heightRef: 5 });
   }),
 
-  rock: () => painted('rock', rockTexture, {
-    vertexColors: true,
-    bump: 0.88,
-    roughness: 0.97,
-    repeat: 2,
-    envMapIntensity: 0.35
-  }),
-
-  plank: (tint = '#8a6a45') => painted(
-    `plank:${tint}`,
-    () => plankTexture(tint),
-    { vertexColors: true, bump: 0.6, roughness: 0.9, repeat: 2 }
-  ),
-
-  thatch: () => painted('thatch', thatchTexture, {
-    vertexColors: true,
-    bump: 0.82,
-    roughness: 1,
-    repeat: 2
-  }),
-
-  shingle: (tint = '#6c5a45') => painted(
-    `shingle:${tint}`,
-    () => shingleTexture(tint),
-    { vertexColors: true, bump: 0.55, roughness: 0.92, repeat: 2 }
-  ),
-
-  plaster: (tint = '#d8c9a4') => painted(
-    `plaster:${tint}`,
-    () => plasterTexture(tint),
-    { vertexColors: true, bump: 0.22, roughness: 0.96 }
-  ),
-
   cloth: () => painted('cloth', clothTexture, {
     vertexColors: true,
     roughness: 0.98,
@@ -239,34 +167,5 @@ export const mats = {
     vertexColors: true,
     roughness: 0.84,
     metalness: 0
-  })),
-
-  metal: () => memo('metal', () => new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.34,
-    metalness: 0.7,
-    envMapIntensity: 1.1
-  })),
-
-  glass: () => memo(`glass:${physical}`, () => surfaceMaterial({
-    color: '#9fc6cf',
-    roughness: 0.08,
-    metalness: 0,
-    transparent: true,
-    opacity: 0.32,
-    clearcoat: 1,
-    clearcoatRoughness: 0.04,
-    envMapIntensity: 1.35,
-    depthWrite: false
-  })),
-
-  ground: (kind = 'woodland') => memo(`ground:${kind}`, () => {
-    const map = canPaint ? setupTexture(groundTexture(kind), 26) : null;
-    return new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 1,
-      metalness: 0,
-      map
-    });
-  })
+  }))
 };

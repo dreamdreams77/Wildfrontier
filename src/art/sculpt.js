@@ -22,13 +22,14 @@ export function paint(g, fn) {
   return g;
 }
 
-// Glossy animal eye: dark rim, coloured iris, big pupil, two glints and an upper lid in the coat colour. Looks along +z.
+// Glossy animal eye, like a painted clay bead: white ball, a thin ring of the species' eye colour round a big dark pupil,
+// one glint and an upper lid in the coat colour. Looks along +z.
 export function animalEye(r, iris, lid, open = .55) {
   const parts = [];
-  const rim = new THREE.SphereGeometry(r * 1.16, 11, 7); paintColor(rim, [.018, .012, .01]); rim.scale(1, 1, .7); rim.translate(0, 0, -r * .28); parts.push(rim);
-  const ball = new THREE.SphereGeometry(r, 14, 11); ball.rotateX(Math.PI / 2); paintColor(ball, iris);
-  paint(ball, p => { const d = Math.hypot(p.x, p.y) / r; return p.z > 0 && d < .56 ? [.008, .006, .006] : mix(shade(iris, .45), iris, smooth(.95, .62, d)); }); parts.push(ball);
-  for (const [x, y, s] of [[.34, .4, .23], [-.3, -.34, .1]]) { const h = new THREE.SphereGeometry(r * s, 6, 4); paintColor(h, [1.6, 1.6, 1.5]); h.scale(1, 1, .5); h.translate(r * x, r * y, r * .86); parts.push(h); }
+  const rim = new THREE.SphereGeometry(r * 1.16, 11, 7); paintColor(rim, shade(lid, .35)); rim.scale(1, 1, .7); rim.translate(0, 0, -r * .3); parts.push(rim);
+  const ball = new THREE.SphereGeometry(r, 16, 14); ball.rotateX(Math.PI / 2); paintColor(ball, iris);
+  paint(ball, p => { const d = Math.hypot(p.x, p.y) / r; return p.z > 0 && d < .44 ? [.008, .006, .006] : p.z > 0 && d < .58 ? iris : [.9, .87, .8]; }); parts.push(ball);
+  for (const [x, y, s] of [[.2, .26, .17]]) { const h = new THREE.SphereGeometry(r * s, 6, 4); paintColor(h, [1.6, 1.6, 1.5]); h.scale(1, 1, .5); h.translate(r * x, r * y, r * .86); parts.push(h); }
   const cap = new THREE.SphereGeometry(r * 1.13, 12, 4, 0, Math.PI * 2, 0, Math.PI * .5); paintColor(cap, lid); cap.rotateX(-open); parts.push(cap);
   return join(parts);
 }
@@ -50,16 +51,16 @@ export function earGeo(len, width, { outer, inner, tip = null, cup = .5, thick =
 
 // Head profiles, in units of head length: [z, y, half width, half height] from the back of the skull to the nose.
 export const HEAD_SHAPES = {
-  deer: { st: [[-.3, -.02, .17, .18], [-.14, .05, .27, .26], [.06, .05, .28, .26], [.24, -.01, .2, .185], [.42, -.055, .145, .135], [.6, -.08, .115, .105]], eye: [.09, 1.12, .1], ear: [-.12, .82], brow: 1 },
-  canid: { st: [[-.3, 0, .2, .2], [-.12, .04, .31, .28], [.05, .04, .315, .265], [.2, -.015, .2, .17], [.38, -.065, .115, .105], [.6, -.085, .066, .062]], eye: [.135, .98, .074], ear: [-.1, .56], cheek: .5, brow: 1 },
-  cat: { st: [[-.32, 0, .25, .25], [-.12, .05, .38, .345], [.08, .04, .385, .33], [.24, -.045, .265, .215], [.36, -.085, .2, .155], [.44, -.095, .13, .11]], eye: [.165, .82, .078], ear: [-.08, .68], pads: true, brow: 1 },
-  lagomorph: { st: [[-.34, -.02, .22, .24], [-.14, .05, .33, .345], [.08, .03, .32, .325], [.26, -.03, .235, .235], [.42, -.075, .15, .15]], eye: [.05, 1.18, .098], ear: [-.16, .32], pads: true },
-  rodent: { st: [[-.32, 0, .24, .24], [-.12, .04, .33, .31], [.08, .02, .31, .285], [.26, -.04, .23, .2], [.44, -.075, .165, .14]], eye: [.07, 1.08, .092], ear: [-.12, .72], pads: true },
-  pointy: { st: [[-.3, 0, .21, .21], [-.12, .03, .29, .265], [.06, .01, .27, .235], [.24, -.045, .175, .155], [.44, -.08, .1, .095], [.62, -.09, .062, .06]], eye: [.12, 1.02, .07], ear: [-.1, .72], cheek: .35 },
-  horse: { st: [[-.24, 0, .13, .17], [-.1, .05, .18, .215], [.08, .02, .19, .21], [.28, -.03, .145, .16], [.46, -.065, .115, .12], [.62, -.085, .125, .115]], eye: [.05, 1.12, .062], ear: [-.13, .5], nostrils: true },
-  giraffe: { st: [[-.26, 0, .13, .15], [-.1, .05, .2, .2], [.08, .035, .2, .19], [.28, -.03, .13, .135], [.48, -.06, .098, .1], [.64, -.075, .105, .092]], eye: [.05, 1.15, .078], ear: [-.12, .95], nostrils: true },
-  elephant: { st: [[-.34, .04, .3, .36], [-.1, .12, .41, .47], [.12, .04, .38, .43], [.3, -.1, .28, .33], [.42, -.2, .19, .21]], eye: [.17, 1.2, .05], ear: [-.12, .95] },
-  rhino: { st: [[-.3, .06, .24, .27], [-.08, .04, .275, .29], [.16, -.04, .215, .22], [.38, -.11, .17, .18], [.58, -.15, .165, .15]], eye: [.12, 1.12, .038], ear: [-.2, .62], nostrils: true }
+  deer: { st: [[-.3, -.02, .17, .18], [-.14, .05, .27, .26], [.06, .05, .28, .26], [.24, -.01, .21, .19], [.42, -.06, .175, .155], [.57, -.09, .16, .14]], eye: [.11, .92, .115], ear: [-.12, .82], brow: 1 },
+  canid: { st: [[-.3, 0, .2, .2], [-.12, .04, .31, .28], [.05, .04, .315, .265], [.2, -.015, .2, .17], [.38, -.065, .135, .12], [.56, -.085, .1, .088]], eye: [.15, .82, .1], ear: [-.1, .56], cheek: .5, brow: 1 },
+  cat: { st: [[-.32, 0, .25, .25], [-.12, .05, .38, .345], [.08, .04, .385, .33], [.24, -.045, .265, .215], [.36, -.085, .2, .155], [.44, -.095, .13, .11]], eye: [.18, .7, .1], ear: [-.08, .68], pads: true, brow: 1 },
+  lagomorph: { st: [[-.34, -.02, .22, .24], [-.14, .05, .33, .345], [.08, .03, .32, .325], [.26, -.03, .235, .235], [.42, -.075, .15, .15]], eye: [.09, .98, .112], ear: [-.16, .32], pads: true },
+  rodent: { st: [[-.32, 0, .24, .24], [-.12, .04, .33, .31], [.08, .02, .31, .285], [.26, -.04, .23, .2], [.44, -.075, .165, .14]], eye: [.1, .92, .108], ear: [-.12, .72], pads: true },
+  pointy: { st: [[-.3, 0, .21, .21], [-.12, .03, .29, .265], [.06, .01, .27, .235], [.24, -.045, .175, .155], [.44, -.08, .115, .105], [.58, -.09, .085, .078]], eye: [.13, .88, .092], ear: [-.1, .72], cheek: .35 },
+  horse: { st: [[-.24, 0, .13, .17], [-.1, .05, .18, .215], [.08, .02, .19, .21], [.28, -.03, .155, .165], [.46, -.075, .165, .15], [.61, -.1, .185, .155]], eye: [.1, .6, .1], ear: [-.13, .5], nostrils: true },
+  giraffe: { st: [[-.26, 0, .13, .15], [-.1, .05, .2, .2], [.08, .035, .2, .19], [.26, -.03, .155, .15], [.46, -.095, .205, .175], [.62, -.125, .225, .18]], eye: [.08, .62, .115], ear: [-.12, .95], nostrils: true },
+  elephant: { st: [[-.34, .04, .3, .36], [-.1, .12, .41, .47], [.12, .04, .38, .43], [.3, -.1, .28, .33], [.42, -.2, .19, .21]], eye: [.22, .88, .085], ear: [-.12, .95] },
+  rhino: { st: [[-.3, .06, .24, .27], [-.08, .04, .275, .29], [.16, -.04, .215, .22], [.38, -.11, .17, .18], [.58, -.15, .165, .15]], eye: [.14, .85, .07], ear: [-.2, .62], nostrils: true }
 };
 const at = (st, z, k) => { for (let i = 0; i < st.length - 1; i++) if (z <= st[i + 1][0]) { const t = clamp01((z - st[i][0]) / (st[i + 1][0] - st[i][0])); return st[i][k] + (st[i + 1][k] - st[i][k]) * t; } return st[st.length - 1][k]; };
 // Point and outward direction on the head surface at depth z and angle `a` from the crown (radians), for side s.
@@ -85,7 +86,7 @@ export function facePainter(face, { coat, belly, dark, muzzle, nose, shape }) {
     const ax = Math.abs(q.x), dEye = Math.hypot(ax - eyeP.x, q.y - eyeP.y, q.z - eyeP.z) / er;
     let c = coat;
     switch (face) {
-      case 'deer': c = mix(c, shade(coat, .72), smooth(.1, .22, q.y) * smooth(.3, 0, ax)); c = mix(c, belly, under(q, n, -.15)); c = mix(c, belly, smooth(.36, .4, q.z) * smooth(tip - .02, tip - .08, q.z) * .8); c = mix(c, dark, smooth(tip - .07, tip, q.z)); c = mix(c, belly, smooth(1.75, 1.45, dEye) * .8); break;
+      case 'deer': c = mix(c, shade(coat, .72), smooth(.1, .22, q.y) * smooth(.3, 0, ax)); c = mix(c, belly, under(q, n, -.15)); c = mix(c, belly, smooth(.36, .4, q.z) * smooth(tip - .02, tip - .08, q.z) * .8); c = mix(c, dark, smooth(tip + .05, tip + .08, q.z)); c = mix(c, belly, smooth(1.75, 1.45, dEye) * .8); break;
       case 'fox': c = mix(c, belly, under(q, n, .02) * smooth(-.25, 0, q.z)); c = mix(c, dark, smooth(.07, .02, Math.abs(ax - (.2 - (q.z - .1) * .28))) * smooth(.1, .2, q.z) * smooth(.5, .36, q.z) * smooth(-.08, .02, q.y) * .6); break;
       case 'wolf': c = mix(c, shade(coat, .6), smooth(.1, .24, q.y) * .7); c = mix(c, belly, under(q, n, .05)); c = mix(c, belly, smooth(1.9, 1.5, dEye) * smooth(0, .1, q.y) * .6); break;
       case 'cat': c = mix(c, belly, under(q, n, -.05) * smooth(-.1, .15, q.z)); c = mix(c, belly, smooth(1.8, 1.45, dEye) * .7); break;
@@ -95,7 +96,7 @@ export function facePainter(face, { coat, belly, dark, muzzle, nose, shape }) {
       case 'mask': c = mix(c, belly, smooth(.26, .34, q.z) * .9); c = mix(c, belly, smooth(2.6, 2.1, dEye) * smooth(0, .1, q.y - eyeP.y)); c = mix(c, dark, smooth(2.05, 1.7, dEye)); c = mix(c, dark, smooth(.05, .03, ax) * smooth(.05, .15, q.z) * .8); break;
       case 'stripe': c = mix(c, dark, smooth(.055, .035, ax) * smooth(0, .05, q.y - cy(q.z))); break;
       case 'light': c = mix(c, belly, under(q, n, .1)); c = mix(c, muzzle, smooth(.12, .3, q.z) * .8); break;
-      case 'giraffe': { c = mix(c, belly, under(q, n, .05)); const s = Math.sin(q.z * 21 + 1) * Math.sin(ax * 30 + q.y * 17); c = mix(c, dark, smooth(.3, .5, s) * smooth(.24, .1, q.z) * .75); c = mix(c, muzzle, smooth(.3, .5, q.z)); break; }
+      case 'giraffe': { c = mix(c, belly, under(q, n, .05)); const s = Math.sin(q.z * 21 + 1) * Math.sin(ax * 30 + q.y * 17); c = mix(c, dark, smooth(.36, .42, s) * smooth(.26, .18, q.z)); c = mix(c, muzzle, smooth(.2, .32, q.z)); break; }
       case 'rabbit': c = mix(c, belly, under(q, n, -.1)); c = mix(c, belly, smooth(1.8, 1.4, dEye) * .85); c = mix(c, belly, smooth(.26, .4, q.z) * .5); break;
       default: c = mix(c, belly, under(q, n, -.1) * .7);
     }
@@ -114,7 +115,7 @@ export function headGeo(shape, { painter, nose, belly, mouth = [.05, .03, .03] }
   const extra = [];
   const nw = last[2] * (shape.pads ? .46 : .62), tipZ = last[0] + last[3] * .62;
   if (!shape.nostrils && nose) { const n = blobGeo(nw, nw * .72, nw * .62, { seg: 12, low: shade(nose, .7), high: nose }); n.translate(0, last[1] + last[3] * (shape.pads ? .5 : .28), tipZ); extra.push(n); }
-  if (shape.nostrils) for (const s of [-1, 1]) { const n = blobGeo(last[2] * .2, last[3] * .24, .02, { seg: 8, low: mouth, high: mouth }); n.rotateY(s * .6); n.translate(s * last[2] * .52, last[1] + last[3] * .22, last[0] + last[3] * .5); extra.push(n); }
+  if (shape.nostrils) for (const s of [-1, 1]) { const r = last[2] * .24, c = painter(V(s * last[2] * .5, last[1], last[0]), V(0, 0, 1)), n = blobGeo(r * .8, r * .8, .02, { seg: 8, low: mouth, high: mouth }), o = new THREE.TorusGeometry(r, r * .42, 6, 12); o.deleteAttribute('uv'); paintColor(o, shade(c, 1.08)); for (const g2 of [n, o]) { g2.rotateY(s * .5); g2.rotateX(-.25); g2.translate(s * last[2] * .55, last[1] + last[3] * .34, last[0] + last[3] * .52); extra.push(g2); } }
   // a pressed-in smile line on each side of the muzzle
   for (const s of [-1, 1]) { const m = [0, .5, 1].map(t => { const z = last[0] + .02 - t * (shape.pads ? .12 : .24); const w = at(st, z, 2), h = at(st, z, 3); return { p: [s * w * (.62 + .36 * Math.min(1, t * 2)), at(st, z, 1) - h * (.62 - .16 * t), z], rx: .009 }; }); if (!shape.pads) extra.push(loft(m, { radial: 5, rings: 6, cap0: 1, cap1: 1, color: () => mouth })); }
   if (belly && shape.pads) { const c = blobGeo(last[2] * .62, last[3] * .4, .08, { seg: 10, low: shade(belly, .85), high: belly }); c.translate(0, last[1] - last[3] * .86, last[0] - .05); extra.push(c); }

@@ -35,7 +35,7 @@ export function buildWorldArt(scene,{tier}={}){
  const bad=(x,z)=>(x>-24&&x<-16&&z>3&&z<13)||(x>-16&&x<-8&&z>3&&z<11)||(x>-26&&x<-16&&z>1.5&&z<8.5)||(x>-26&&x<-16&&z>-11&&z<-3);   // buildings
  // ----- woodland trees -----
  const treeAt=[];
- for(let i=0;i<22;i++){const x=-19+(i%6)*7.3,z=-18+Math.floor(i/6)*11.5;if(Math.abs(x)<7&&Math.abs(z)<9||off(x,z,1))continue;treeAt.push({x,z,s:.8+(i%4)*.17,seed:i,pine:z<-9&&i%2===0})}
+ for(let i=0;i<22;i++){const x=-19+(i%6)*7.3,z=-18+Math.floor(i/6)*11.5;if(Math.abs(x)<7&&Math.abs(z)<9||off(x,z,1)||bad(x,z))continue;treeAt.push({x,z,s:.8+(i%4)*.17,seed:i,pine:z<-9&&i%2===0})}
  for(const t of treeAt){if(Math.hypot(t.x-1.1,t.z+20.4)<7)continue;   // keep the waterfall clear
   const tr=t.pine?makePine(t.seed,t.s*1.15):makeOak(t.seed,{scale:t.s,detail:F>.7?1:.6});tr.position.set(t.x,0,t.z);tr.rotation.y=t.seed;scene.add(tr)}
  for(const [x,z,s,seed] of [[-10,1,1.5,4],[12,-8,1.35,2],[-15,-13,1.25,8]]){const t=makeOak(seed,{scale:s});t.position.set(x,0,z);scene.add(t)}

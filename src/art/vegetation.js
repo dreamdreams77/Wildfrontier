@@ -130,10 +130,11 @@ export function makeBamboo(seed=1,scale=1){
  const g=new THREE.Group();g.add(mesh(mergeAll(stalks),mats.plain()),mesh(mergeAll(leaves),mats.leaf()));g.scale.setScalar(scale);return g;
 }
 export function makeRock(seed=1,{size=1,mossy=true}={}){
- const r=rng(seed*17+1);const g=blobGeo(size*(.9+r()*.4),size*(.6+r()*.3),size*(.9+r()*.4),{seg:16,noise:.32,freq:1.6,seed,low:[.5,.5,.5],high:mossy?[1,.97,.95]:[1,1,1],squash:.5});
+ const r=rng(seed*17+1);const g=blobGeo(size*(.9+r()*.4),size*(.6+r()*.3),size*(.9+r()*.4),{seg:16,noise:.32,freq:1.6,seed,low:C('#6b625f'),high:C(['#b3a596','#a79fa6','#bda48e'][Math.abs(seed)%3]),squash:.5});
  // flatten the base so the rock sits in the ground
  const p=g.attributes.position;for(let i=0;i<p.count;i++)if(p.getY(i)<-size*.25)p.setY(i,-size*.25);g.computeVertexNormals();
- const m=mesh(g,mats.rock());m.rotation.y=r()*6;return m;
+ if(mossy){const c=g.attributes.color,m=C('#83904a');for(let i=0;i<p.count;i++){const k=Math.max(0,Math.min(1,(p.getY(i)/size-.42+.12*Math.sin(p.getX(i)/size*5+seed))*7));c.setXYZ(i,c.getX(i)+(m[0]-c.getX(i))*k,c.getY(i)+(m[1]-c.getY(i))*k,c.getZ(i)+(m[2]-c.getZ(i))*k)}}
+ const m=mesh(g,mats.plain());m.rotation.y=r()*6;return m;
 }
 export function makeLog(seed=1,len=2.2){
  const r=rng(seed*7+2);const g=new THREE.Group();const rr=.2+r()*.1;

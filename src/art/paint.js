@@ -27,71 +27,15 @@ function strokes(ctx,w,h,r,{colors,count,len=[6,16],width=[1.5,3.5],alpha=[.25,.
   }
  }
 }
-function fillNoise(ctx,w,h,base,tint,scale,seed,amp=1){
- const id=ctx.getImageData(0,0,w,h),d=id.data;
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){const n=fbm(x/w*scale,y/h*scale,0,4,seed,scale);const k=(y*w+x)*4;const m=mixRgb(base,tint,n*amp);d[k]=m[0];d[k+1]=m[1];d[k+2]=m[2];d[k+3]=255}
- ctx.putImageData(id,0,0);
-}
 const memo=(key,fn)=>{if(!canPaint)return null;if(!cache.has(key))cache.set(key,fn());return cache.get(key)};
 const S=n=>Math.max(64,Math.min(768,Math.round(n*SCALE)));
 
-export const barkTexture=()=>memo('bark',()=>{
- const w=S(256),h=S(256),c=cv(w,h),x=c.getContext('2d'),r=rng(11);
- fillNoise(x,w,h,hexToRgb('#6e543f'),hexToRgb('#94775b'),5,3,1);
- strokes(x,w,h,r,{colors:[hexToRgb('#4a3528'),hexToRgb('#5a4434'),hexToRgb('#7a614a')],count:900*SCALE,len:[14,48],width:[1.2,3.2],alpha:[.25,.6],angle:()=>Math.PI/2+(r()-.5)*.25});
- strokes(x,w,h,r,{colors:[hexToRgb('#8d7554'),hexToRgb('#6f5a40')],count:260*SCALE,len:[6,20],width:[1,2.4],alpha:[.15,.35],angle:()=>Math.PI/2+(r()-.5)*.3});
- return toTex(c);
-});
-export const rockTexture=()=>memo('rock',()=>{
- const w=S(256),h=S(256),c=cv(w,h),x=c.getContext('2d'),r=rng(21);
- fillNoise(x,w,h,hexToRgb('#7a7568'),hexToRgb('#b3aa94'),4,13,1);
- strokes(x,w,h,r,{colors:[hexToRgb('#4d493f'),hexToRgb('#6a6558')],count:500*SCALE,len:[10,40],width:[1,3],alpha:[.18,.45],angle:()=>(r()-.5)*.8});
- strokes(x,w,h,r,{colors:[hexToRgb('#d2cab4'),hexToRgb('#c0b89f')],count:300*SCALE,len:[6,20],width:[1,2.5],alpha:[.12,.3],angle:()=>(r()-.5)*.8});
- for(let i=0;i<60*SCALE;i++){x.fillStyle=rgb(hexToRgb(i%3?'#6f8a58':'#8a9a5c'),.22);x.beginPath();x.arc(r()*w,r()*h,3+r()*9,0,7);x.fill()}
- return toTex(c);
-});
-export const plankTexture=(tint='#8a6a45')=>memo('plank'+tint,()=>{
- const w=S(256),h=S(256),c=cv(w,h),x=c.getContext('2d'),r=rng(41);const base=hexToRgb(tint);
- const planks=6,ph=h/planks;
- for(let i=0;i<planks;i++){x.fillStyle=rgb(jitter(base,36,r()));x.fillRect(0,i*ph,w,ph);}
- strokes(x,w,h,r,{colors:[mixRgb(base,[0,0,0],.45),mixRgb(base,[0,0,0],.25)],count:700*SCALE,len:[20,120],width:[.8,2],alpha:[.12,.35],angle:()=>(r()-.5)*.05});
- strokes(x,w,h,r,{colors:[mixRgb(base,[255,240,200],.3)],count:200*SCALE,len:[10,50],width:[.8,1.8],alpha:[.1,.25],angle:()=>(r()-.5)*.05});
- x.strokeStyle='rgba(30,20,10,.55)';x.lineWidth=2;for(let i=1;i<planks;i++){x.beginPath();x.moveTo(0,i*ph);x.lineTo(w,i*ph);x.stroke()}
- return toTex(c);
-});
-export const thatchTexture=()=>memo('thatch',()=>{
- const w=S(256),h=S(256),c=cv(w,h),x=c.getContext('2d'),r=rng(51);
- fillNoise(x,w,h,hexToRgb('#8a7442'),hexToRgb('#cdb66e'),5,17,1);
- strokes(x,w,h,r,{colors:[hexToRgb('#5d4a28'),hexToRgb('#a58a4c'),hexToRgb('#d9c47f')],count:2600*SCALE,len:[22,60],width:[1,2.4],alpha:[.2,.55],angle:()=>Math.PI/2+(r()-.5)*.18});
- x.strokeStyle='rgba(60,45,20,.35)';x.lineWidth=2;for(let i=0;i<8;i++){const y=i*h/8;x.beginPath();x.moveTo(0,y);x.lineTo(w,y+(r()-.5)*6);x.stroke()}
- return toTex(c);
-});
-export const shingleTexture=(tint='#6c5a45')=>memo('shingle'+tint,()=>{
- const w=S(256),h=S(256),c=cv(w,h),x=c.getContext('2d'),r=rng(61);const base=hexToRgb(tint);
- const rows=8,cols=6,rh=h/rows,cw=w/cols;
- for(let j=0;j<rows;j++)for(let i=-1;i<cols;i++){const ox=(j%2)*cw/2;x.fillStyle=rgb(jitter(base,42,r()));x.fillRect(i*cw+ox,j*rh,cw,rh);x.strokeStyle='rgba(20,14,8,.5)';x.lineWidth=1.5;x.strokeRect(i*cw+ox,j*rh,cw,rh)}
- strokes(x,w,h,r,{colors:[mixRgb(base,[0,0,0],.4),mixRgb(base,[255,235,200],.25)],count:700*SCALE,len:[6,24],width:[.8,1.8],alpha:[.1,.3],angle:()=>Math.PI/2+(r()-.5)*.2});
- return toTex(c);
-});
-export const plasterTexture=(tint='#d8c9a4')=>memo('plaster'+tint,()=>{
- const w=S(256),h=S(256),c=cv(w,h),x=c.getContext('2d'),r=rng(81);const base=hexToRgb(tint);
- fillNoise(x,w,h,mixRgb(base,[0,0,0],.12),mixRgb(base,[255,250,235],.15),5,23,1);
- strokes(x,w,h,r,{colors:[mixRgb(base,[0,0,0],.3),mixRgb(base,[255,255,255],.3)],count:900*SCALE,len:[10,34],width:[2,6],alpha:[.05,.16],angle:()=>(r()-.5)*.7});
- return toTex(c);
-});
 export const clothTexture=()=>memo('cloth',()=>{
  const w=S(128),h=S(128),c=cv(w,h),x=c.getContext('2d'),r=rng(91);
  x.fillStyle='#ffffff';x.fillRect(0,0,w,h);
  x.strokeStyle='rgba(0,0,0,.09)';x.lineWidth=1;for(let i=0;i<w;i+=3){x.beginPath();x.moveTo(i,0);x.lineTo(i,h);x.stroke()}for(let i=0;i<h;i+=3){x.beginPath();x.moveTo(0,i);x.lineTo(w,i);x.stroke()}
  strokes(x,w,h,r,{colors:[[0,0,0],[255,255,255]],count:300,len:[6,16],width:[1,2],alpha:[.03,.09]});
  return toTex(c);
-});
-// Tileable neutral fur / skin detail used as a bump map on animal limbs.
-export const furTexture=()=>memo('fur',()=>{
- const w=S(256),h=S(256),c=cv(w,h),x=c.getContext('2d'),r=rng(101);
- x.fillStyle='#8a8a8a';x.fillRect(0,0,w,h);
- strokes(x,w,h,r,{colors:[[40,40,40],[220,220,220],[120,120,120]],count:Math.round(3600*SCALE),len:[5,14],width:[.8,1.6],alpha:[.12,.4],angle:()=>Math.PI/2+(r()-.5)*.5});
- return toTex(c,{srgb:false});
 });
 export const waterNormal=()=>memo('waterN',()=>{
  const n=S(256),c=cv(n,n),x=c.getContext('2d'),id=x.createImageData(n,n),d=id.data;
@@ -118,10 +62,8 @@ export function bodyTexture(spec){
    for(let i=0;i<w;i++){
     const u=i/w,th=u*Math.PI*2,top=Math.cos(th)*.5+.5;       // 1 on the spine, 0 on the belly
     const side=Math.abs(Math.sin(th));
-    let col=mixRgb(belly,back,smooth(.12,.42,top));
-    const n=fbm(u*16,v*34,0,4,seed,16);col=mixRgb(col,mixRgb(col,[255,255,255],.25),(n-.5)*.6);
-    // brush-stroke streaking along the body
-    const st=vnoise(u*90,v*6,0,seed+5,90);col=mixRgb(col,dark,(st-.5)*.16);
+    let col=mixRgb(belly,back,smooth(.2,.3,top));
+    const n=fbm(u*16,v*34,0,4,seed,16);col=mixRgb(col,mixRgb(col,[255,255,255],.25),(n-.5)*.22);
     const m=spec.marks;
     if(m==='stripes'||m==='zebra'){
      const f=m==='zebra'?34:22;const wob=fbm(u*6,v*10,0,3,seed+9)*(m==='zebra'?.5:.9);
@@ -133,14 +75,14 @@ export function bodyTexture(spec){
     }else if(m==='spots'){
      const gx=u*26,gy=v*46;const cell=[Math.floor(gx),Math.floor(gy)];let dm=9;
      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const cx=cell[0]+a+.2+.6*vnoise(cell[0]+a,cell[1]+b,0,seed+2),cy=cell[1]+b+.2+.6*vnoise(cell[0]+a,cell[1]+b,0,seed+3);dm=Math.min(dm,Math.hypot(gx-cx,gy-cy))}
-     col=mixRgb(col,dark,smooth(.42,.3,dm)*smooth(.1,.35,top+side*.2));
+     col=mixRgb(col,dark,smooth(.4,.34,dm)*smooth(.1,.35,top+side*.2));
     }else if(m==='fawn'){   // pale dabs in loose rows either side of the spine
      const ang=Math.min(u,1-u),row=ang*22,ri=Math.floor(row);const gy=v*30+(ri%2)*.5+vnoise(ri*3.1,Math.floor(v*30),0,seed)*.4,fy=gy-Math.floor(gy)-.5,fx=row-ri-.5+(vnoise(ri,Math.floor(gy),0,seed+3)-.5)*.4;
      col=mixRgb(col,[251,243,226],smooth(.3,.2,Math.hypot(fx,fy*1.1))*smooth(4.6,4.2,row)*smooth(.08,.14,v)*smooth(.62,.54,v));
     }else if(m==='patches'){   // chestnut tiles separated by thin cream lines
-     const gx=u*8,gy=v*19;let d1=9,d2=9;const cx0=Math.floor(gx),cy0=Math.floor(gy),wr=q=>((q%8)+8)%8;
+     const neck=smooth(.46,.5,v),gx=u*8,gy=v<.48?v*15:7.2+(v-.48)*34;let d1=9,d2=9;const cx0=Math.floor(gx),cy0=Math.floor(gy),wr=q=>((q%8)+8)%8;
      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const px=cx0+a+.12+.76*vnoise(wr(cx0+a)*1.7,(cy0+b)*1.3,0,seed+4),py=cy0+b+.12+.76*vnoise(wr(cx0+a)*1.9,(cy0+b)*1.1,0,seed+6);const dd=Math.hypot(gx-px,gy-py);if(dd<d1){d2=d1;d1=dd}else if(dd<d2)d2=dd}
-     col=mixRgb(mixRgb(back,[255,240,205],.35),mixRgb(dark,back,.18+n*.3),smooth(.08,.17,d2-d1)*smooth(.02,.16,top));
+     col=mixRgb(belly,mixRgb(dark,back,.1+n*.2),smooth(.13,.18,d2-d1)*Math.max(neck,smooth(.02,.1,top)));
     }else if(m==='bars'){const bs=Math.sin(v*52+fbm(u*6,v*9,0,3,seed+2)*4);col=mixRgb(col,dark,smooth(.2,.85,bs)*.6*(1-smooth(.84,.95,v))*(.5+side*.5))}
     else if(m==='plates'){col=mixRgb(col,dark,smooth(.0,.5,fbm(u*5,v*12,0,3,seed+1)-.35)*.5)}
     else if(m==='saddle'){col=mixRgb(col,dark,smooth(.5,.9,top)*smooth(.2,.55,v)*smooth(.8,.6,v)*.8)}
@@ -152,7 +94,7 @@ export function bodyTexture(spec){
    }
   }
   x.putImageData(id,0,0);
-  const r=rng(seed*13);strokes(x,w,h,r,{colors:[[0,0,0],[255,255,255]],count:Math.round(650*SCALE),len:[5,14],width:[.8,1.8],alpha:[.03,.08],angle:()=>Math.PI/2+(r()-.5)*.4,wrap:true});
+  const r=rng(seed*13);strokes(x,w,h,r,{colors:[[0,0,0],[255,255,255]],count:Math.round(160*SCALE),len:[8,20],width:[1.5,3],alpha:[.02,.05],angle:()=>Math.PI/2+(r()-.5)*.4,wrap:true});
   return toTex(c);
  });
 }
