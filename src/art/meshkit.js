@@ -7,13 +7,17 @@ const V=(a,b,c)=>new THREE.Vector3(a,b,c);
 const cr=(p0,p1,p2,p3,t)=>.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t);
 export function interp(arr,t){const n=arr.length-1;if(n<=0)return arr[0];const f=Math.min(Math.max(t,0),1)*n,i=Math.min(Math.floor(f),n-1),k=f-i;return cr(arr[Math.max(0,i-1)],arr[i],arr[i+1],arr[Math.min(n,i+2)],k)}
 
+// Mesh density: 1 on capable devices, lower on the Low tier. Set once, before anything is built.
+let detail=1;export const setMeshDetail=v=>{detail=v};
 // Sweep an elliptical cross-section along a Catmull-Rom path. Stations: {p:[x,y,z], rx, ry}.
+// `planar` paths stay in the y/z plane, so the ring's side axis is pinned to x and never twists.
 // u runs around the ring (0 = top), v runs along the path (0 = first station, 1 = last).
-export function loft(stations,{radial=14,rings=24,cap0=3,cap1=3,color=null,roll=0,upRef=null}={}){
+export function loft(stations,{radial=14,rings=24,cap0=3,cap1=3,color=null,roll=0,upRef=null,planar=false}={}){
+ if(detail<1){radial=Math.max(5,Math.round(radial*detail));rings=Math.max(2,Math.round(rings*detail))}
  const pts=stations.map(s=>V(...s.p));const curve=new THREE.CatmullRomCurve3(pts,false,'catmullrom',.5);
  const rxs=stations.map(s=>s.rx),rys=stations.map(s=>s.ry??s.rx);
  const rows=[];
- const frame=(t)=>{const T=curve.getTangent(t).normalize();let ref=upRef?upRef.clone():V(0,1,0);if(Math.abs(T.dot(ref))>.96)ref=V(0,0,1);const R=V().crossVectors(ref,T).normalize();const U=V().crossVectors(T,R).normalize();return {T,R,U}};
+ const frame=(t)=>{const T=curve.getTangent(t).normalize();if(planar){const R=V(1,0,0);return {T,R,U:V().crossVectors(T,R).normalize()}}let ref=upRef?upRef.clone():V(0,1,0);if(Math.abs(T.dot(ref))>.96)ref=V(0,0,1);const R=V().crossVectors(ref,T).normalize();const U=V().crossVectors(T,R).normalize();return {T,R,U}};
  const ringAt=(t,scale=1,off=0)=>{const P=curve.getPoint(t),{T,R,U}=frame(t);const rx=interp(rxs,t)*scale,ry=interp(rys,t)*scale;P.addScaledVector(T,off);return {P,R,U,rx,ry,t}};
  for(let k=cap0;k>=1;k--){const s=k/cap0;const base=ringAt(0);rows.push(ringAt(0,Math.sqrt(Math.max(0,1-s*s)),-s*Math.max(base.rx,base.ry)*.75))}
  for(let i=0;i<=rings;i++)rows.push(ringAt(i/rings));
@@ -31,6 +35,7 @@ export function loft(stations,{radial=14,rings=24,cap0=3,cap1=3,color=null,roll=
 
 // A displaced sphere: rocks, leaf clumps, bushes, rounded forms. Vertex colours are lit from above.
 export function blobGeo(rx,ry,rz,{seg=14,noise=0,freq=2,seed=1,low=[.55,.55,.55],high=[1,1,1],squash=0}={}){
+ if(detail<1)seg=Math.max(6,Math.round(seg*detail));
  const g=new THREE.SphereGeometry(1,seg,Math.max(6,Math.round(seg*.7)));const p=g.attributes.position;const col=[];
  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);const n=noise?(fbm(x*freq+seed,y*freq+seed*2,z*freq,3,seed)-.5)*2*noise:0;
   const k=1+n;p.setXYZ(i,x*rx*k,(y<0?y*(1-squash):y)*ry*k,z*rz*k);const h=y*.5+.5;col.push(low[0]+(high[0]-low[0])*h,low[1]+(high[1]-low[1])*h,low[2]+(high[2]-low[2])*h)}

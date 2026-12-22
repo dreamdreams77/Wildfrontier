@@ -31,7 +31,7 @@ test('bridges span the creek and its banks, perpendicular to the flow',()=>{
 test('rock masses and the water ribbon build valid geometry',()=>{
   const geos=cliffGeos({w:6,d:3.4,h:4.5,seed:3});assert.ok(geos.length>=6);
   for(const g of geos){const p=g.attributes.position;for(let i=0;i<p.count*3;i++)assert.ok(Number.isFinite(p.array[i]))}
-  const rb=ribbonGeo(fallsLayout().ribbon.path,1.7);assert.equal(rb.attributes.position.count,10);assert.equal(rb.index.count,24);
+  const rb=ribbonGeo(fallsLayout().ribbon.path,1.7);assert.equal(rb.attributes.position.count,9*23);assert.equal(rb.index.count,8*22*6);assert.ok(rb.attributes.position.array.every(Number.isFinite));
 });
 
 test('the falls is a discoverable journal landmark',()=>{

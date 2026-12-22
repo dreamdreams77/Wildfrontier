@@ -1,6 +1,6 @@
 // Wild Frontier quality tiers - mobile-first adaptive rendering.
 export const TIERS={
- low:{label:'Low',pixelRatio:.9,shadowMap:768,shadows:true,post:false,ao:false,grass:.28,foliage:.42,texture:256,physical:false,pcss:false,maxFps:30,lod:'aggressive',shadowDistance:18},
+ low:{label:'Low',pixelRatio:.9,shadowMap:768,shadows:true,post:false,ao:false,grass:.28,foliage:.42,texture:256,physical:false,pcss:false,maxFps:30,mesh:.78,lod:'aggressive',shadowDistance:18},
  medium:{label:'Medium',pixelRatio:1.15,shadowMap:1536,shadows:true,post:false,ao:false,grass:.58,foliage:.72,texture:512,physical:false,pcss:false,maxFps:60,lod:'balanced',shadowDistance:28},
  high:{label:'High',pixelRatio:1.5,shadowMap:2048,shadows:true,post:true,ao:true,grass:.9,foliage:.95,texture:512,physical:true,pcss:true,maxFps:60,lod:'quality',shadowDistance:38},
 };

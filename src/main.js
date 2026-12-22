@@ -54,8 +54,13 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-p=shot]'))audio
 const portraits=createPortraits(world.renderer);window.__wild={world,sim,sanct,ops,journal,portraits,rescue,director,activities,audio,mgmt,events,release,social,stories,seasons,rating};
 sim.animals.forEach(a=>ensureProfile(a));
 const simById=id=>sim.animals.find(a=>a.id===id);
+// social ties change slowly: look them up every few seconds rather than on every frame
+const tieCache=new Map();
+function tiesOf(a){let c=tieCache.get(a.id);const now=performance.now();if(!c||now-c.at>4000){let t={};if(a.managed)t=social.ties(a);else if(a.parents){const m=sim.animals.find(x=>x.kind===a.kind&&(x.id===a.parents[0]||x.name===a.parents[0]));t={mother:m?m.id:null}}c={at:now,t};tieCache.set(a.id,c)}return c.t}
+const lastEmote=new Map();
 world.setAIHooks({
- stats:id=>{const a=simById(id);if(!a)return null;ensureProfile(a);return {traits:a.traits,trust:a.trust||0,stress:a.stress,hunger:100-a.nutrition,thirst:100-a.hydration,energy:a.energy,boredom:a.boredom,social:a.social,sick:(mgmt.caseOf(id)?.sev||0)/100}},
+ onSocial:(type,a,b)=>{const now=performance.now(),k=type+a;if(now-(lastEmote.get(k)||-1e9)<25000)return;lastEmote.set(k,now);world.showEmote(a,type==='standoff'?'⚡':'❤')},
+ stats:id=>{const a=simById(id);if(!a)return null;ensureProfile(a);return {...tiesOf(a),young:!!(a.young||a.juvenile),traits:a.traits,trust:a.trust||0,stress:a.stress,hunger:100-a.nutrition,thirst:100-a.hydration,energy:a.energy,boredom:a.boredom,social:a.social,sick:(mgmt.caseOf(id)?.sev||0)/100}},
  onNeed:(id,kind,dt)=>{const a=simById(id);if(!a)return;if(kind==='drink'){a.hydration=Math.min(100,a.hydration+(a.managed?1.5:5)*dt)}else if(kind==='eat'&&!a.managed&&a.stage==='wild'){a.nutrition=Math.min(100,a.nutrition+1.6*dt)}},
  onEnrich:(id,type)=>{const r=sanct.useEnrichment(id,type);if(r.ok)save()},
  onCall:(kind,type,pos,name)=>audio.call(kind,type,pos,name,{x:world.ranger.position.x,z:world.ranger.position.z},world.getYaw())

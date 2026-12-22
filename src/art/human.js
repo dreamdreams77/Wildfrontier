@@ -13,7 +13,7 @@ const cache=new Map();
 const damp=(c,t,r,dt)=>c+(t-c)*(1-Math.exp(-r*dt));
 
 export const LOOKS={
- ranger:{shirt:'#4f6a4a',pants:'#6d6a4a',boots:'#4a3626',skin:'#c99a74',hair:'#4a3626',hairStyle:'short',hat:'wide',hatColor:'#b8a06a',pack:true,belt:true,scarf:'#a8512f',radio:true},
+ ranger:{shirt:'#5d7f42',pants:'#b08f5c',boots:'#5a3c28',skin:'#c99a74',hair:'#4a3626',hairStyle:'short',hat:'wide',hatColor:'#d9a95c',pack:true,belt:true,scarf:'#d9712e',radio:true},
  keeper:{shirt:'#6f8f4e',pants:'#6a5f45',boots:'#3d2e22',skin:'#8d5a3b',hair:'#1c1612',hairStyle:'short',hat:'wide',hatColor:'#c2ad78',belt:true,bucket:true},
  vet:{shirt:'#e9eee6',pants:'#3f5a6b',boots:'#2f2f33',skin:'#a8714d',hair:'#1c1612',hairStyle:'bun',hat:'none',coat:true,stetho:true},
  cleaner:{shirt:'#8a7a4a',pants:'#4a4a3a',boots:'#2f2a22',skin:'#6f4a32',hair:'#1c1612',hairStyle:'short',hat:'wide',hatColor:'#6a5a30',belt:true,bucket:true},
@@ -47,45 +47,63 @@ function build(look){
  const HK=1.3,PIV=S(1.56);const hx=g=>{g.translate(0,-PIV,0);g.scale(HK,HK,HK);g.translate(0,PIV,0);return g};
  const rigid=(g,bone)=>{if(bone==='head')hx(g);bindRigid(g,rig.idx(bone));parts.push(g)};
  // torso: pelvis -> waist -> chest -> shoulders, painted as shirt (collar/neck skin at the top)
- const tors=[{p:[0,S(.93),0],rx:S(.19),ry:S(.125)},{p:[0,S(1.12),0],rx:S(.155),ry:S(.105)},{p:[0,S(1.32),0],rx:S(.215),ry:S(.14)},{p:[0,S(1.5),0],rx:S(.24),ry:S(.125)},{p:[0,S(1.57),0],rx:S(.06),ry:S(.06)}];
- const coatC=look.coat?C('#f0f3ee'):shirt;
- add(loft(tors,{radial:18,rings:26,cap0:2,cap1:1,color:({t})=>t<.12?pants:(t>.92?skin:coatC)}),[rig.seg('hips'),rig.seg('spine'),rig.seg('chest'),rig.seg('neck')],{pow:2.5,top:2});
+ const tors=[{p:[0,S(.9),0],rx:S(.165),ry:S(.125)},{p:[0,S(1.0),0],rx:S(.185),ry:S(.14)},{p:[0,S(1.14),0],rx:S(.17),ry:S(.128)},{p:[0,S(1.32),0],rx:S(.205),ry:S(.148)},{p:[0,S(1.46),0],rx:S(.2),ry:S(.13)},{p:[0,S(1.535),0],rx:S(.115),ry:S(.085)},{p:[0,S(1.58),0],rx:S(.062),ry:S(.062)}];
+ const coatC=look.coat?C('#f0f3ee'):shirt,trim=mixc(coatC,[0,0,0],.35);
+ add(loft(tors,{radial:18,rings:26,cap0:2,cap1:1,color:({t,top,side})=>t<.16?pants:t>.93?skin:(top<.5&&side<.09&&t<.86||t<.2)?trim:coatC}),[rig.seg('hips'),rig.seg('spine'),rig.seg('chest'),rig.seg('neck')],{pow:2.5,top:2});
+ for(const s of [-1,1]){const col=blobGeo(S(.055),S(.028),S(.02),{seg:8,low:trim,high:mixc(coatC,[1,1,1],.12)});rigid(xform(col,{pos:[s*S(.05),S(1.515),S(.098)],rot:[.5,0,s*-.75]}),'chest');
+  const pk=blobGeo(S(.042),S(.04),S(.012),{seg:8,low:trim,high:coatC});rigid(xform(pk,{pos:[s*S(.1),S(1.34),S(.132)],rot:[0,s*.45,0]}),'chest')}
  // coat skirt
  if(look.coat){const sk=loft([{p:[0,S(.98),0],rx:S(.185),ry:S(.125)},{p:[0,S(.75),0],rx:S(.2),ry:S(.14)},{p:[0,S(.58),0],rx:S(.205),ry:S(.145)}],{radial:16,rings:8,cap0:1,cap1:1,color:()=>C('#f0f3ee')});add(sk,[rig.seg('hips'),rig.seg('thighL'),rig.seg('thighR')],{pow:2,top:3})}
  // head
  const hy=S(1.64);
- const headG=loft([{p:[0,S(1.545),0],rx:S(.055),ry:S(.06)},{p:[0,hy,S(.005)],rx:S(.082),ry:S(.095)},{p:[0,S(1.72),S(.005)],rx:S(.088),ry:S(.1)},{p:[0,S(1.8),0],rx:S(.07),ry:S(.082)}],{radial:16,rings:16,cap0:1,cap1:3,color:({t})=>t<.18?mixc(skin,[0,0,0],.12):skin});
+ const headG=loft([{p:[0,S(1.545),0],rx:S(.05),ry:S(.055)},{p:[0,S(1.605),S(.008)],rx:S(.068),ry:S(.078)},{p:[0,S(1.655),S(.008)],rx:S(.092),ry:S(.098)},{p:[0,S(1.72),0],rx:S(.102),ry:S(.105)},{p:[0,S(1.79),S(-.004)],rx:S(.082),ry:S(.09)}],{radial:16,rings:16,cap0:1,cap1:3,color:({t,top,side})=>t<.2?mixc(skin,[0,0,0],.12):mixc(skin,[skin[0],skin[1]*.6,skin[2]*.55],top<.5&&side>.45&&side<.85&&t>.36&&t<.58?.35:0)});
  hx(headG);add(headG,[rig.seg('neck'),rig.seg('head')],{pow:2.5,top:2});
- for(const [dx,dy,dz,r] of [[0,S(1.665),S(.092),.017,[1,1.2,1.2]]]){const nose=blobGeo(S(r),S(r)*1.2,S(r)*1.3,{seg:8,low:mixc(skin,[0,0,0],.15),high:skin});rigid(xform(nose,{pos:[dx,dy,dz]}),'head')}
- for(const s of [-1,1]){const ear=blobGeo(S(.016),S(.03),S(.02),{seg:8,low:skin.map(c=>c*.8),high:skin});rigid(xform(ear,{pos:[s*S(.085),S(1.7),S(0)]}),'head');
-  const brow=blobGeo(S(.026),S(.007),S(.012),{seg:6,low:hair.map(c=>c*.7),high:hair});rigid(xform(brow,{pos:[s*S(.036),S(1.725),S(.082)],rot:[0,0,s*-.15]}),'head');
-  const mouth=blobGeo(S(.02),S(.004),S(.008),{seg:6,low:[.2,.08,.08],high:[.4,.15,.15]});if(s>0)rigid(xform(mouth,{pos:[0,S(1.625),S(.088)]}),'head')}
+ for(const [dx,dy,dz,r] of [[0,S(1.668),S(.106),.017,[1,1.2,1.2]]]){const nose=blobGeo(S(r),S(r)*1.2,S(r)*1.3,{seg:8,low:mixc(skin,[0,0,0],.15),high:skin});rigid(xform(nose,{pos:[dx,dy,dz]}),'head')}
+ for(const s of [-1,1]){const ear=blobGeo(S(.016),S(.03),S(.02),{seg:8,low:skin.map(c=>c*.8),high:skin});rigid(xform(ear,{pos:[s*S(.1),S(1.69),S(-.004)]}),'head');
+  const brow=blobGeo(S(.026),S(.007),S(.012),{seg:6,low:hair.map(c=>c*.7),high:hair});rigid(xform(brow,{pos:[s*S(.04),S(1.738),S(.094)],rot:[0,s*.35,s*-.12]}),'head');
+}
+ {const smile=loft([-1,-.5,0,.5,1].map(t=>({p:[t*S(.03),S(1.632)+Math.abs(t)*Math.abs(t)*S(.012),S(.104)-t*t*S(.012)],rx:S(.0045)})),{radial:6,rings:12,cap0:1,cap1:1,color:()=>[.12,.035,.03]});rigid(smile,'head')}
  // hair
  const hs=look.hairStyle;
- if(hs==='short'||hs==='long'||hs==='bun'){const cap=blobGeo(S(.097),S(.075),S(.105),{seg:14,noise:.05,seed:3,low:hair.map(c=>c*.55),high:hair});rigid(xform(cap,{pos:[0,S(1.76),S(-.012)]}),'head')}
+ if(hs==='short'||hs==='long'||hs==='bun'){const cap=blobGeo(S(.112),S(.085),S(.113),{seg:14,noise:.06,seed:3,low:hair.map(c=>c*.55),high:hair});rigid(xform(cap,{pos:[0,S(1.768),S(-.026)]}),'head')}
  if(hs==='long'){const back=blobGeo(S(.09),S(.13),S(.055),{seg:12,noise:.06,low:hair.map(c=>c*.5),high:hair});rigid(xform(back,{pos:[0,S(1.66),S(-.075)]}),'head')}
  if(hs==='bun'){const bun=blobGeo(S(.04),S(.04),S(.04),{seg:10,low:hair.map(c=>c*.55),high:hair});rigid(xform(bun,{pos:[0,S(1.8),S(-.07)]}),'head')}
  // hats
- if(look.hat==='wide'){const hc=C(look.hatColor||'#b8a06a');const brim=lathe([[0,0],[S(.19),0],[S(.235),S(.012)],[S(.24),S(.03)],[S(.2),S(.018)],[0,S(.01)]],{seg:20,color:()=>hc});const crown=lathe([[S(.1),0],[S(.1),S(.06)],[S(.085),S(.1)],[S(.03),S(.115)],[0,S(.115)]],{seg:16,color:()=>hc.map(c=>c*.9)});
-  const band=lathe([[S(.1),S(.012)],[S(.103),S(.03)],[S(.103),S(.04)]],{seg:16,color:()=>mixc(hc,[.15,.1,.05],.7)});
-  for(const g of [brim,crown,band])rigid(xform(g,{pos:[0,S(1.79),S(.002)],rot:[-.06,0,0]}),'head')}
- if(look.hat==='cap'){const hc=C(look.hatColor||'#3c4a6a');const d=blobGeo(S(.098),S(.06),S(.105),{seg:14,low:hc.map(c=>c*.6),high:hc});rigid(xform(d,{pos:[0,S(1.775),S(-.005)]}),'head');const vis=lathe([[0,0],[S(.11),0],[S(.11),S(.008)],[0,S(.008)]],{seg:10,color:()=>hc});rigid(xform(vis,{pos:[0,S(1.775),S(.1)],rot:[.25,0,0],scale:[.7,1,.55]}),'head')}
- if(look.glasses){const g=lathe([[S(.026),0],[S(.03),S(.004)],[S(.026),S(.008)]],{seg:10,color:()=>[.05,.05,.06]});for(const s of [-1,1])rigid(xform(g,{pos:[s*S(.038),S(1.69),S(.092)],rot:[Math.PI/2,0,0]}),'head')}
+ if(look.hat==='wide'){const hc=C(look.hatColor||'#b8a06a');const dk=hc.map(c=>c*.8),brim=lathe([[0,S(.004)],[S(.11),0],[S(.17),S(-.004)],[S(.215),S(.012)],[S(.224),S(.022)],[S(.21),S(.028)],[S(.165),S(.012)],[S(.1),S(.014)]],{seg:22,color:()=>hc});
+  {const p=brim.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),r=Math.hypot(x,z)/S(.224);p.setY(i,p.getY(i)+r*r*S(.05)*(x*x/(x*x+z*z+1e-6))-r*r*S(.022)*(z>0?1:.4)*(z*z/(x*x+z*z+1e-6)))}brim.computeVertexNormals()}
+  const crown=loft([{p:[0,S(.0),0],rx:S(.112),ry:S(.118)},{p:[0,S(.05),0],rx:S(.106),ry:S(.112)},{p:[0,S(.1),S(.004)],rx:S(.082),ry:S(.1)}],{radial:16,rings:6,cap0:1,cap1:3,color:({t})=>t>.96?dk:hc}),band=lathe([[S(.114),S(.004)],[S(.119),S(.012)],[S(.117),S(.032)],[S(.11),S(.036)]],{seg:20,color:()=>mixc(hc,[.12,.07,.04],.85)});
+  for(const g of [brim,crown,band])rigid(xform(g,{pos:[0,S(1.782),S(-.004)],rot:[-.1,0,0]}),'head')}
+ if(look.hat==='cap'){const hc=C(look.hatColor||'#3c4a6a');const d=blobGeo(S(.112),S(.07),S(.115),{seg:16,low:hc.map(c=>c*.6),high:hc});rigid(xform(d,{pos:[0,S(1.775),S(-.005)]}),'head');const vis=lathe([[0,0],[S(.11),0],[S(.11),S(.008)],[0,S(.008)]],{seg:10,color:()=>hc});rigid(xform(vis,{pos:[0,S(1.78),S(.105)],rot:[.2,0,0],scale:[.78,1,.62]}),'head')}
+ if(look.glasses){const g=lathe([[S(.026),0],[S(.03),S(.004)],[S(.026),S(.008)]],{seg:10,color:()=>[.05,.05,.06]});for(const s of [-1,1])rigid(xform(g,{pos:[s*S(.04),S(1.695),S(.108)],rot:[Math.PI/2,0,0]}),'head')}
  // arms: sleeves to the elbow (short) or wrist, bare skin below
  for(const n of ['L','R']){
   const a=arm[n];
-  const up=loft([{p:a[0],rx:S(.072)},{p:a[1],rx:S(.055)}],{radial:10,rings:10,cap0:1,cap1:1,color:()=>coatC});add(up,[rig.seg('uarm'+n),rig.seg('farm'+n),rig.seg('chest')],{pow:3,top:3});
-  const fa=loft([{p:a[1],rx:S(.055)},{p:a[2],rx:S(.043)}],{radial:10,rings:10,cap0:1,cap1:1,color:({t})=>t<.7?coatC:skin});add(fa,[rig.seg('farm'+n),rig.seg('hand'+n),rig.seg('uarm'+n)],{pow:3,top:3});
-  const hnd=blobGeo(S(.042),S(.058),S(.028),{seg:10,low:skin.map(c=>c*.8),high:skin});rigid(xform(hnd,{pos:[a[2][0]+(n==='L'?-1:1)*S(.005),a[2][1]-S(.045),a[2][2]+S(.012)]}),'hand'+n);
+  const sg=n==='L'?-1:1,sh=[a[0][0]-sg*S(.02),a[0][1]-S(.03),0],cuff=mixc(coatC,[0,0,0],.3);
+  const up=loft([{p:sh,rx:S(.075),ry:S(.082)},{p:[(sh[0]+a[1][0])/2,(sh[1]+a[1][1])/2,0],rx:S(.066)},{p:a[1],rx:S(.057)}],{radial:10,rings:7,cap0:3,cap1:1,color:()=>coatC});add(up,[rig.seg('uarm'+n),rig.seg('farm'+n),rig.seg('chest')],{pow:3,top:3});
+  const fa=loft([{p:a[1],rx:S(.057)},{p:[(a[1][0]+a[2][0])/2,(a[1][1]+a[2][1])/2,S(.02)],rx:S(.054)},{p:a[2],rx:S(.044)}],{radial:10,rings:11,cap0:1,cap1:1,color:({t})=>t<.72?coatC:t<.86?cuff:skin});add(fa,[rig.seg('farm'+n),rig.seg('hand'+n),rig.seg('uarm'+n)],{pow:3,top:3});
+  const hx0=a[2][0]+sg*S(.005),hy0=a[2][1]-S(.045),hz0=a[2][2]+S(.012),lo2=skin.map(c=>c*.82);
+  rigid(xform(blobGeo(S(.036),S(.045),S(.03),{seg:10,low:lo2,high:skin}),{pos:[hx0,hy0,hz0]}),'hand'+n);
+  for(let f=0;f<3;f++)rigid(xform(blobGeo(S(.013),S(.03),S(.013),{seg:5,low:lo2,high:skin}),{pos:[hx0,hy0-S(.046),hz0+S(.02)-f*S(.02)]}),'hand'+n);
+  rigid(xform(blobGeo(S(.013),S(.026),S(.013),{seg:5,low:lo2,high:skin}),{pos:[hx0-sg*S(.022),hy0-S(.008),hz0+S(.028)],rot:[-.5,0,0]}),'hand'+n);
   const l=leg[n];const short=look.shorts;
-  const th=loft([{p:l[0],rx:S(.105)},{p:l[1],rx:S(.077)}],{radial:10,rings:10,cap0:1,cap1:1,color:()=>pants});add(th,[rig.seg('thigh'+n),rig.seg('shin'+n),rig.seg('hips')],{pow:3,top:3});
-  const sh=loft([{p:l[1],rx:S(.077)},{p:l[2],rx:S(.055)}],{radial:10,rings:12,cap0:1,cap1:1,color:({t})=>short&&t>.1?skin:pants});add(sh,[rig.seg('shin'+n),rig.seg('foot'+n),rig.seg('thigh'+n)],{pow:3,top:3});
-  const bootG=loft([{p:[l[2][0],S(.2),0],rx:S(.06)},{p:[l[2][0],S(.07),S(.005)],rx:S(.064)},{p:[l[2][0],S(.035),S(.1)],rx:S(.064),ry:S(.05)}],{radial:10,rings:10,cap0:1,cap1:3,color:({t})=>t<.4?boots:boots.map(c=>c*.85)});add(bootG,[rig.seg('shin'+n),rig.seg('foot'+n)],{pow:3,top:2});
+  const top0=[l[0][0],S(.95),0];
+  const th=loft([{p:top0,rx:S(.098),ry:S(.115)},{p:[l[0][0]*1.05,S(.74),S(.006)],rx:S(.094),ry:S(.102)},{p:l[1],rx:S(.076)}],{radial:10,rings:7,cap0:1,cap1:1,color:()=>pants});add(th,[rig.seg('thigh'+n),rig.seg('shin'+n),rig.seg('hips')],{pow:3,top:3});
+  const sh2=loft([{p:l[1],rx:S(.076)},{p:[l[1][0],S(.32),S(-.006)],rx:S(.07)},{p:l[2],rx:S(short?.045:.064)}],{radial:10,rings:9,cap0:1,cap1:1,color:({t})=>short&&t>.12?skin:pants});add(sh2,[rig.seg('shin'+n),rig.seg('foot'+n),rig.seg('thigh'+n)],{pow:3,top:3});
+  const bx=l[2][0],sole=boots.map(c=>c*.45);
+  const bootG=loft([{p:[bx,S(.22),S(-.005)],rx:S(.079)},{p:[bx,S(.12),0],rx:S(.064)},{p:[bx,S(.066),S(.03)],rx:S(.066),ry:S(.062)},{p:[bx,S(.052),S(.115)],rx:S(.068),ry:S(.046)}],{radial:10,rings:9,cap0:1,cap1:3,planar:true,color:({t})=>t<.1?boots.map(c=>Math.min(1,c*1.4)):boots});
+  rigid(xform(blobGeo(S(.07),S(.018),S(.125),{seg:9,low:sole,high:sole}),{pos:[bx,S(.014),S(.055)]}),'foot'+n);
+  add(bootG,[rig.seg('shin'+n),rig.seg('foot'+n)],{pow:3,top:2});
  }
  // gear
  if(look.belt){const b=lathe([[S(.18),0],[S(.185),S(.02)],[S(.18),S(.04)]],{seg:20,color:()=>[.12,.08,.05]});const g=xform(b,{pos:[0,S(1.02),0],scale:[1,1,.78]});autoSkin(g,[rig.seg('hips'),rig.seg('spine')],{});parts.push(g);for(const s of [-1,1]){const pouch=blobGeo(S(.04),S(.05),S(.03),{seg:8,low:[.1,.07,.04],high:[.2,.14,.08]});rigid(xform(pouch,{pos:[s*S(.17),S(.98),S(.04)]}),'hips')}}
  if(look.scarf){const sc=loft([{p:[0,S(1.545),0],rx:S(.075),ry:S(.08)},{p:[0,S(1.5),S(.005)],rx:S(.08),ry:S(.085)}],{radial:14,rings:4,cap0:1,cap1:1,color:()=>C(look.scarf)});add(sc,[rig.seg('neck'),rig.seg('chest')],{});}
- if(look.pack){const pk=blobGeo(S(.15),S(.2),S(.09),{seg:12,noise:.04,low:C('#4a4034').map(c=>c*.6),high:C('#6a5a44')});rigid(xform(pk,{pos:[0,S(1.3),S(-.17)]}),'chest');const flap=blobGeo(S(.13),S(.05),S(.095),{seg:10,low:[.15,.1,.06],high:[.3,.2,.1]});rigid(xform(flap,{pos:[0,S(1.42),S(-.17)]}),'chest')}
+ if(look.scarf){const sc=C(look.scarf);rigid(xform(blobGeo(S(.062),S(.07),S(.018),{seg:10,low:sc.map(c=>c*.75),high:sc}),{pos:[0,S(1.475),S(.125)],rot:[-.22,0,Math.PI/4],scale:[.8,.8,1]}),'chest')}
+ if(look.pack){const big=look.radio,pc=big?C('#3f7a70'):C('#6a5a44'),str=C('#4a3222');
+  rigid(xform(blobGeo(S(.16),S(big?.23:.17),S(.105),{seg:12,noise:.05,low:pc.map(c=>c*.6),high:pc}),{pos:[0,S(big?1.3:1.32),S(-.2)]}),'chest');
+  rigid(xform(blobGeo(S(.15),S(.07),S(.11),{seg:12,low:pc.map(c=>c*.7),high:pc.map(c=>Math.min(1,c*1.25))}),{pos:[0,S(big?1.45:1.42),S(-.205)]}),'chest');
+  rigid(xform(blobGeo(S(.09),S(.07),S(.04),{seg:10,low:pc.map(c=>c*.55),high:pc.map(c=>c*.9)}),{pos:[0,S(1.22),S(-.3)]}),'chest');
+  if(big)rigid(loft([{p:[S(-.17),S(1.56),S(-.19)],rx:S(.055)},{p:[S(.17),S(1.56),S(-.19)],rx:S(.055)}],{radial:12,rings:10,cap0:1,cap1:1,color:({t})=>Math.abs(t-.25)<.05||Math.abs(t-.75)<.05?str:C('#e6d6b0')}),'chest');
+  for(const s of [-1,1])rigid(loft([{p:[s*S(.115),S(1.5),S(-.12)],rx:S(.02),ry:S(.012)},{p:[s*S(.118),S(1.545),S(.0)],rx:S(.022),ry:S(.012)},{p:[s*S(.112),S(1.43),S(.142)],rx:S(.022),ry:S(.012)},{p:[s*S(.135),S(1.2),S(.115)],rx:S(.02),ry:S(.012)}],{radial:5,rings:9,cap0:1,cap1:1,color:()=>str}),'chest')}
  if(look.radio){const rd=blobGeo(S(.03),S(.05),S(.02),{seg:8,low:[.04,.04,.04],high:[.12,.12,.13]});rigid(xform(rd,{pos:[S(.12),S(1.4),S(.12)]}),'chest');const an=loft([{p:[S(.12),S(1.44),S(.12)],rx:S(.006)},{p:[S(.12),S(1.56),S(.12)],rx:S(.004)}],{radial:5,rings:2,cap0:1,cap1:1,color:()=>[.05,.05,.05]});bindRigid(an,rig.idx('chest'));parts.push(an)}
  if(look.lanyard){const ln=loft([{p:[S(-.05),S(1.53),S(.09)],rx:S(.006)},{p:[0,S(1.38),S(.125)],rx:S(.006)},{p:[S(.05),S(1.53),S(.09)],rx:S(.006)}],{radial:5,rings:6,cap0:1,cap1:1,color:()=>C('#2f6a8a')});bindRigid(ln,rig.idx('chest'));parts.push(ln);const badge=blobGeo(S(.03),S(.035),S(.005),{seg:8,low:[.7,.7,.7],high:[.95,.95,.95]});rigid(xform(badge,{pos:[0,S(1.36),S(.128)]}),'chest')}
  if(look.stetho){const tg=new THREE.TorusGeometry(S(.1),S(.007),6,18,Math.PI*1.4);paintColor(tg,[.06,.06,.08]);rigid(xform(tg,{pos:[0,S(1.45),S(.06)],rot:[Math.PI/2.2,0,Math.PI*.8]}),'chest')}
@@ -97,9 +115,9 @@ function build(look){
  body.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(body.attributes.position.count*2),2));
  const mesh=new THREE.SkinnedMesh(body,mats.cloth());mesh.name='body';mesh.add(rig.root);mesh.bind(rig.skeleton());mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=true;mesh.geometry.computeBoundingSphere();
  // eyes
- const eg=mergeGeometries([(()=>{const g=new THREE.SphereGeometry(S(.011),8,6);g.deleteAttribute('uv');paintColor(g,[.96,.96,.95]);return g})(),(()=>{const g=new THREE.SphereGeometry(S(.0075),8,6);g.deleteAttribute('uv');paintColor(g,[.04,.03,.03]);return xform(g,{pos:[0,0,S(.006)]})})()].map(g=>{g.deleteAttribute&&g.deleteAttribute('uv');return g}),false);
+ const eg=mergeGeometries([[.0165,.019,.009,[.03,.018,.014],0,0,0],[.005,.005,.003,[1.6,1.6,1.5],.005,.007,.0085],[.0025,.0025,.002,[1.3,1.3,1.3],-.005,-.006,.0085]].map(([a,b,c,col,x,y,z])=>{const g=new THREE.SphereGeometry(1,8,6);g.deleteAttribute('uv');paintColor(g,col);return xform(g,{pos:[S(x),S(y),S(z)],scale:[S(a),S(b),S(c)]})}),false);
  const eyeMat=new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.08,metalness:0,clearcoat:1,clearcoatRoughness:.06,envMapIntensity:1.2});
- const eyes=[-1,1].map(s=>{const m=new THREE.Mesh(eg,eyeMat);m.name=s<0?'eyeL':'eyeR';m.position.set(s*S(.036)*HK,PIV+(S(1.69)-PIV)*HK,S(.083)*HK).sub(new THREE.Vector3(...P.head));m.scale.setScalar(HK);return m});
+ const eyes=[-1,1].map(s=>{const m=new THREE.Mesh(eg,eyeMat);m.name=s<0?'eyeL':'eyeR';m.rotation.y=s*.36;m.position.set(s*S(.04)*HK,PIV+(S(1.698)-PIV)*HK,S(.0975)*HK).sub(new THREE.Vector3(...P.head));m.scale.setScalar(HK);return m});
  rig.map.head.add(...eyes);
  const group=new THREE.Group();group.add(mesh);group.userData.height=S(1.86)+(look.hat==='wide'?S(.12):0);
  return {group,H};

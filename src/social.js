@@ -41,6 +41,21 @@ export function createSocial(sanct, mgmt, { rng = Math.random } = {}) {
   function friendsOf(id) { const a = residents().find(x => x.id === id); if (!a) return []; return groupOf(a.kind).filter(b => b.id !== id && bond(id, b.id) >= FRIEND); }
   function rivalsOf(id) { const a = residents().find(x => x.id === id); if (!a) return []; return groupOf(a.kind).filter(b => b.id !== id && bond(id, b.id) <= RIVAL); }
 
+  // Who an animal wants to be near, whom it squares up to, and its mother: read by the animal's brain in the 3D world.
+  function ties(a) {
+    const out = { companion: null, rival: null, mother: null, rank: rankOf(a), rivalRank: 50, apart: isSeparated(a.id) };
+    if (out.apart) return out;
+    let best = 24, worst = RIVAL;
+    for (const b of groupOf(a.kind)) {
+      if (b.id === a.id || isSeparated(b.id)) continue;
+      const v = bond(a.id, b.id);
+      if (v > best) { best = v; out.companion = b.id; }
+      if (v <= worst) { worst = v; out.rival = b.id; out.rivalRank = rankOf(b); }
+      if (a.young && !b.young && a.parents && a.parents[0] === b.name) out.mother = b.id;
+    }
+    return out;
+  }
+
   // continuous: friends calm each other, separated animals get lonely
   function tick(d) {
     for (const a of residents()) {
@@ -136,5 +151,5 @@ export function createSocial(sanct, mgmt, { rng = Math.random } = {}) {
     state.log = (Array.isArray(d.log) ? d.log : []).filter(obj).slice(0, 14); state.friendNoted = obj(d.friendNoted) ? d.friendNoted : {};
   }
   sanct.extend({ key: 'social', tick, day: dayTick, summary: () => ({}), serialize, restore });
-  return { state, bond, setBond, rankOf, leader, harmony, friendsOf, rivalsOf, groupSession, separate, reunite, isSeparated, groups, takeEmotes, dayTick };
+  return { state, bond, setBond, rankOf, leader, harmony, friendsOf, rivalsOf, ties, groupSession, separate, reunite, isSeparated, groups, takeEmotes, dayTick };
 }

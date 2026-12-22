@@ -138,7 +138,7 @@ export function bodyTexture(spec){
    for(let i=0;i<w;i++){
     const u=i/w,th=u*Math.PI*2,top=Math.cos(th)*.5+.5;       // 1 on the spine, 0 on the belly
     const side=Math.abs(Math.sin(th));
-    let col=mixRgb(belly,back,smooth(.15,.75,top));
+    let col=mixRgb(belly,back,smooth(.12,.42,top));
     const n=fbm(u*16,v*34,0,4,seed,16);col=mixRgb(col,mixRgb(col,[255,255,255],.25),(n-.5)*.6);
     // brush-stroke streaking along the body
     const st=vnoise(u*90,v*6,0,seed+5,90);col=mixRgb(col,dark,(st-.5)*.16);
@@ -154,21 +154,18 @@ export function bodyTexture(spec){
      const gx=u*26,gy=v*46;const cell=[Math.floor(gx),Math.floor(gy)];let dm=9;
      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const cx=cell[0]+a+.2+.6*vnoise(cell[0]+a,cell[1]+b,0,seed+2),cy=cell[1]+b+.2+.6*vnoise(cell[0]+a,cell[1]+b,0,seed+3);dm=Math.min(dm,Math.hypot(gx-cx,gy-cy))}
      col=mixRgb(col,dark,smooth(.42,.3,dm)*smooth(.1,.35,top+side*.2));
-    }else if(m==='patches'){
-     const gx=u*9,gy=v*30;let d1=9,d2=9;const cx0=Math.floor(gx),cy0=Math.floor(gy);
-     for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const px=cx0+a+vnoise(cx0+a,cy0+b,0,seed+4),py=cy0+b+vnoise(cx0+a,cy0+b,0,seed+6);const dd=Math.hypot(gx-px,(gy-py)*.45);if(dd<d1){d2=d1;d1=dd}else if(dd<d2)d2=dd}
-     col=mixRgb(col,dark,smooth(.09,.0,d2-d1-.03)*.0+smooth(.07,-.02,d2-d1-.03));
-     col=mixRgb(col,mixRgb(back,dark,.55),smooth(.4,.0,d1)*.0);
+    }else if(m==='fawn'){   // pale dabs in loose rows either side of the spine
+     const ang=Math.min(u,1-u),row=ang*22,ri=Math.floor(row);const gy=v*30+(ri%2)*.5+vnoise(ri*3.1,Math.floor(v*30),0,seed)*.4,fy=gy-Math.floor(gy)-.5,fx=row-ri-.5+(vnoise(ri,Math.floor(gy),0,seed+3)-.5)*.4;
+     col=mixRgb(col,[251,243,226],smooth(.3,.2,Math.hypot(fx,fy*1.1))*smooth(4.6,4.2,row)*smooth(.08,.14,v)*smooth(.62,.54,v));
+    }else if(m==='patches'){   // chestnut tiles separated by thin cream lines
+     const gx=u*8,gy=v*19;let d1=9,d2=9;const cx0=Math.floor(gx),cy0=Math.floor(gy),wr=q=>((q%8)+8)%8;
+     for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const px=cx0+a+.12+.76*vnoise(wr(cx0+a)*1.7,(cy0+b)*1.3,0,seed+4),py=cy0+b+.12+.76*vnoise(wr(cx0+a)*1.9,(cy0+b)*1.1,0,seed+6);const dd=Math.hypot(gx-px,gy-py);if(dd<d1){d2=d1;d1=dd}else if(dd<d2)d2=dd}
+     col=mixRgb(mixRgb(back,[255,240,205],.35),mixRgb(dark,back,.18+n*.3),smooth(.08,.17,d2-d1)*smooth(.02,.16,top));
     }else if(m==='bars'){const bs=Math.sin(v*52+fbm(u*6,v*9,0,3,seed+2)*4);col=mixRgb(col,dark,smooth(.2,.85,bs)*.6*(1-smooth(.84,.95,v))*(.5+side*.5))}
     else if(m==='plates'){col=mixRgb(col,dark,smooth(.0,.5,fbm(u*5,v*12,0,3,seed+1)-.35)*.5)}
     else if(m==='saddle'){col=mixRgb(col,dark,smooth(.5,.9,top)*smooth(.2,.55,v)*smooth(.8,.6,v)*.8)}
-    // face painting on the last 22% of the loft (head and muzzle)
-    if(spec.face&&v>.78){const k=smooth(.78,.84,v);const f=spec.face;
-     if(f==='mask'){const band=smooth(.3,.2,Math.abs(top-.62))*smooth(.86,.9,v)*smooth(.99,.93,v);col=mixRgb(col,dark,band*.9*k)}
-     if(f==='lightmuzzle'&&v>.9)col=mixRgb(col,hexToRgb(spec.muzzle||'#efe0bb'),smooth(.9,.94,v)*(1-top*.5));
-     if(f==='tiger'){const s=Math.sin(v*70+Math.sin(th)*3);col=mixRgb(col,dark,smooth(.5,.8,s)*top*.7*k);col=mixRgb(col,hexToRgb('#f5ead0'),smooth(.92,.96,v)*.9*(1-top*.4))}
-     if(f==='tears')col=mixRgb(col,dark,smooth(.12,.02,Math.abs(side-.78))*smooth(.9,.86,v)*smooth(.78,.84,v)*.95);
-    }
+    // birds and turtles still carry their face on the last stretch of the body loft
+    if(spec.face==='mask'&&v>.78)col=mixRgb(col,dark,smooth(.3,.2,Math.abs(top-.62))*smooth(.86,.9,v)*smooth(.99,.93,v)*.9*smooth(.78,.84,v));
     if(acc&&spec.accentArea==='belly')col=mixRgb(col,acc,smooth(.35,.1,top)*.9);
     if(acc&&spec.accentArea==='tip')col=mixRgb(col,acc,smooth(.12,.02,v)*.9);
     const k=(y*w+i)*4;d[k]=col[0];d[k+1]=col[1];d[k+2]=col[2];d[k+3]=255;
