@@ -14,7 +14,7 @@ import { buildClayDiorama } from './claydiorama.js';
 import { batchStatic } from './batch.js';
 import { mats } from './materials.js';
 import { lamp } from './structures.js';
-import { clearSolids, addSolid, addWall, addRoom } from '../solids.js';
+import { clearSolids, addSolid, addWall, addRoom, addPool } from '../solids.js';
 
 // Lays out the whole reserve: woodland, creek, savanna and every building, using the coordinates the game logic expects.
 export function buildWorldArt(scene,{tier}={}){
@@ -70,8 +70,8 @@ export function buildWorldArt(scene,{tier}={}){
  const yard=makeRecoveryYard();yard.position.set(-12,0,7);scene.add(yard);
  const clinic=makeClinic();clinic.position.set(-21,0,5);scene.add(clinic);
  const lodge=makeResearchLodge();lodge.position.set(-21,0,-7);scene.add(lodge);
- addRoom(-19,10,3.4,2.8);addRoom(-21,5,9,7,3.9);addRoom(-21,-7,9,7.4,3.9);addRoom(-12,7,6.8,5.4,0,.1);
- const falls=fallsLayout(),fc=Math.cos(CREEK.angle),fs=Math.sin(CREEK.angle);addSolid(falls.origin.x+falls.pool.z*fs,falls.origin.z+falls.pool.z*fc,falls.pool.r);   // plunge pool
+ addRoom(-19,10,3.4,2.8);addRoom(-21,5,9,7,3.9);addRoom(-21,-7,9,7.4,3.9);addRoom(-12,7,6.8,5.4,0,.1,'yard');
+ const falls=fallsLayout(),fc=Math.cos(CREEK.angle),fs=Math.sin(CREEK.angle);addPool(falls.origin.x+falls.pool.z*fs,falls.origin.z+falls.pool.z*fc,falls.pool.r);   // plunge pool
  art.buildings={cabin,yard,clinic,lodge};
 
  // ----- grass and flowers (instanced, wind-animated) -----
@@ -90,8 +90,8 @@ export function buildWorldArt(scene,{tier}={}){
  art.nestBoxes=new THREE.Group();for(const x of [-8,-2,5]){const n=makeNestBox();n.position.set(x,0,-9+(x%3));art.nestBoxes.add(n)}art.nestBoxes.visible=false;scene.add(art.nestBoxes);
  art.cameraTraps=new THREE.Group();for(const [x,z] of [[-16,-7],[-13,-10],[-19,-3]]){const c=makeCameraTrap();c.position.set(x,0,z);art.cameraTraps.add(c)}art.cameraTraps.visible=false;scene.add(art.cameraTraps);
  art.willow=new THREE.Group();for(let i=0;i<9;i++){const w=makeWillow(i);w.position.set(4.4+(i%3)*.48,.05,7+Math.floor(i/3)*1.25);art.willow.add(w)}art.willow.visible=false;scene.add(art.willow);
- art.highland=makeHighlandReserve();art.highland.position.set(15,0,-13);art.highland.visible=false;scene.add(art.highland);{const on=()=>art.highland.visible;addSolid(17.4,-10.7,1.9,on);for(let i=0;i<8;i++)addSolid(12+(i%4)*1.8+(i>3?1:0),-14.8-Math.floor(i/4)*1.5,1.2+(i%3)*.25,on)}
- art.wetland=makeWetland();art.wetland.position.set(-14,0,-11);art.wetland.visible=false;scene.add(art.wetland);addSolid(-14,-11,2.3,()=>art.wetland.visible);
+ art.highland=makeHighlandReserve();art.highland.position.set(15,0,-13);art.highland.visible=false;scene.add(art.highland);{const on=()=>art.highland.visible;addPool(17.4,-10.7,1.9,on);for(let i=0;i<8;i++)addSolid(12+(i%4)*1.8+(i>3?1:0),-14.8-Math.floor(i/4)*1.5,1.2+(i%3)*.25,on)}
+ art.wetland=makeWetland();art.wetland.position.set(-14,0,-11);art.wetland.visible=false;scene.add(art.wetland);addPool(-14,-11,2.3,()=>art.wetland.visible);
  art.meadow=makeMeadowPatch();art.meadow.position.set(-12,0,-2);art.meadow.visible=false;scene.add(art.meadow);
 
  // ----- savanna -----
@@ -145,7 +145,7 @@ function buildSavannaArt(scene){
  const lake=makeWaterDisc(4.1,{color:'#d4a0b4',sx:1.2,sz:.85});lake.position.set(38,.085,-10);scene.add(lake);
  const wm=new THREE.Mesh(new THREE.CircleGeometry(2.6,28),new THREE.MeshStandardMaterial({color:'#5a4634',roughness:.5}));wm.rotation.x=-Math.PI/2;wm.scale.set(1.2,.9,1);wm.position.set(37,.07,10);scene.add(wm);
  // pools lie east-west, the lake and the wallow too
- addWall(29.9,7,32.1,7,2.7);addWall(24.9,8.2,26.1,8.2,1.2);addWall(36.4,-10,39.6,-10,3.2);
+ addPool(31,7,2.7,null,1.1);addPool(25.5,8.2,1.2,null,.6);addPool(38,-10,3.2,null,1.6);
  // gate, deck, boardwalk
  const gate=makeSafariGate();gate.position.set(17,0,0);scene.add(gate);for(const s of [-1,1]){addSolid(17,s*2.6,.4);addWall(17,s*2.6,17,s*20.2,.12)}
  const deck=makeDeck();deck.position.set(26,0,5);scene.add(deck);addWall(24.9,4.8,27.1,4.8,1.15);

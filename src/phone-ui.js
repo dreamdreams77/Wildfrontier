@@ -1,7 +1,7 @@
 // Phone layout: five big buttons along the bottom, and one "More" sheet holding everything used less often.
 // The desktop controls are moved into the sheet rather than copied, so their ids, listeners and state stay the same.
 const PHONE='(max-width:760px),(pointer:coarse) and (max-height:500px)';   // same rule as style.css: narrow screens, and phones held sideways
-export const isPhone=()=>matchMedia(PHONE).matches;
+let phone=null;export const isPhone=()=>(phone||(phone=matchMedia(PHONE))).matches;
 const TIER_NAMES=[['low','SMOOTH'],['medium','BALANCED'],['high','DETAILED']];
 
 export function mountPhoneUI({world,files,onReserve}){

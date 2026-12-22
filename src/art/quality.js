@@ -29,12 +29,37 @@ export function createGovernor(onChange,start,canDrop=()=>true){
 export function createResolution(onChange,[min,max]=[.7,1.2]){
  let scale=1,frames=0,acc=0,good=0,ceiling=max,raised=false,last=null;
  return {get scale(){return scale},atMin:()=>scale<=min+.001,limits([a,b]){min=a;max=ceiling=b;const s=Math.max(a,Math.min(b,scale));if(s!==scale){scale=s;onChange(s)}},pause(){last=null;frames=acc=0},
-  tick(now=performance.now(),mayRaise=true){   // changing size costs a frame, so only sharpen while the player stands still
+  soften(){if(scale<=min+.001)return false;good=0;raised=false;scale=ceiling=Math.max(min,Math.round((scale-.1)*100)/100);onChange(scale);return true},
+  tick(now=performance.now(),mayRaise=true,ideal=1000/60){   // changing size costs a frame, so only sharpen while the player stands still
    if(last===null){last=now;return}const dt=now-last;last=now;if(dt<=0||dt>1000)return;frames++;acc+=dt;if(acc<1000||frames<4)return;
    const ms=acc/frames;frames=acc=0;let s=scale;
-   if(ms>25){good=0;if(raised)ceiling=Math.max(min,scale-.1);raised=false;s=scale-(ms>40?.2:.1)}
-   else if(ms<18.5){if(!mayRaise)good=Math.min(good,2);else if(++good>=3){good=0;raised=scale+.1<=ceiling+.001;if(raised)s=scale+.1}else if(good===2)raised=false}
+   if(ms>ideal*1.5){good=0;if(raised)ceiling=Math.max(min,scale-.1);raised=false;s=scale-(ms>ideal*2.4?.2:.1)}
+   else if(ms<ideal*1.11){if(!mayRaise)good=Math.min(good,2);else if(++good>=3){good=0;raised=scale+.1<=ceiling+.001;if(raised)s=scale+.1}else if(good===2)raised=false}
    else good=0;
    s=Math.round(Math.max(min,Math.min(ceiling,s))*100)/100;if(s!==scale){scale=s;onChange(s)}
   }};
 }
+
+// Even pacing. A phone that cannot quite draw every refresh of its screen shows some frames for one refresh and some for
+// two or three, which looks jerky however high the average is. So: aim for about 60 a second at most, and when too many
+// frames come late even so, first soften the picture (`soften`, true if it could), then settle for every second (third…)
+// refresh and keep to that beat. While the player stands still it now and then tries the quicker beat again.
+export function createPacer(soften=()=>false){
+ let last=null,drawn=null,refresh=1000/60,seen=[],every=1,base=1,late=0,count=0,bad=0,wait=20000,still=0,trial=false;
+ const slowest=()=>Math.max(1,Math.floor(34.5/refresh));
+ const reset=()=>{late=count=0};
+ return {get every(){return every},get refresh(){return refresh},ideal:()=>Math.max(1000/60,every*refresh),pause(){last=drawn=null;reset()},
+  // call on every refresh; true when this one should be drawn
+  due(now,moving=false){
+   if(last!==null){const d=now-last;if(d>4&&d<250)seen.push(d);
+    if(seen.length>=50){const q=seen.sort((a,b)=>a-b)[10];seen=[];refresh=q<=24?q:1000/60;const b=refresh<9?2:1;if(b!==base){every=Math.max(b,every+b-base);base=b;reset()}every=Math.max(base,Math.min(every,slowest()))}
+    if(!moving)still+=Math.min(d,250);else still=0}
+   last=now;if(drawn===null){drawn=now;return true}
+   const gap=now-drawn;if(gap<(every-.5)*refresh)return false;drawn=now;
+   if(gap<250){count++;if(gap>(every+.5)*refresh)late++}
+   if(count>=80){const share=late/count;reset();
+    if(share>.2){if(trial){every++;trial=false;wait=Math.min(wait*2,300000);bad=0}else if(++bad>=2){bad=0;if(!soften()&&every<slowest())every++}}
+    else{bad=0;if(trial){trial=false;wait=20000}}}
+   if(every>base&&!trial&&still>wait){still=0;every--;trial=true;reset()}
+   return true}
+ }}
