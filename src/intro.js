@@ -1,5 +1,6 @@
 // Opening sequence and guided first steps. The tutorial is driven by real game state, so each step completes when
 // the player actually does the thing, in any order, and can be dismissed at any time.
+const touch=()=>typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;
 export const INTRO_CARDS=[
  {kicker:'WILD FRONTIER',title:'A sanctuary reborn',text:'Beyond the last fence post, the valley still belongs to the wild.'},
  {kicker:'HALE STATION · NORTH WOODLAND',title:'Sixty years at the edge of the wilderness',text:'The old ranger station has sheltered injured foxes, orphaned fawns and a great many lost birds. Lately, fewer people come. The radio has been quiet.'},
@@ -7,10 +8,10 @@ export const INTRO_CARDS=[
  {kicker:'YOUR FIRST DAY',title:'Learn the land. Answer the call.',text:'Explore the woodland and the creek, care for the animals, open the safari gate, and bring this place back to life.'},
 ];
 export const TUTORIAL=[
- {id:'move',text:'Walk: WASD or arrow keys, or press and hold the ground on touch screens.',done:c=>c.moved>=6},
+ {id:'move',text:touch()?'Walk: press and hold the ground where you want to go.':'Walk: WASD or arrow keys.',done:c=>c.moved>=6},
  {id:'look',text:'Look around: drag to rotate, scroll or pinch to zoom.',done:c=>!!c.looked},
  {id:'tap',text:'Tap or click an animal to open its field record.',done:c=>!!c.selected},
- {id:'activity',text:'Find a coloured ring in the world and press E (or tap the button) to try a field activity.',done:c=>!!c.activity},
+ {id:'activity',text:'Find a coloured ring in the world and press E or tap the button to try a field activity.',done:c=>!!c.activity},
  {id:'missions',text:'Open the Mission journal (📋) to see what needs doing.',done:c=>!!c.missions},
  {id:'feed',text:'Open Safari Sanctuary (🦁) and feed a hungry resident.',done:c=>c.fed>0},
  {id:'build',text:'Open Build (🔨) and place a structure in the safari.',done:c=>c.built>0},

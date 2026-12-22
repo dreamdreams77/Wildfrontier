@@ -9,7 +9,7 @@ import { skyFor } from './art/claydiorama.js';
 import { createContactShadows, buildLanterns } from './art/claydressing.js';
 import { setWaterActors } from './art/terrain.js';
 import { makeBuildModel, setNight } from './art/structures.js';
-import { TIERS, detectTier, createGovernor } from './art/quality.js';
+import { TIERS, detectTier, createGovernor, createResolution } from './art/quality.js';
 import { createPost } from './art/post.js';
 import { setTextureScale } from './art/paint.js';
 import { setPhysical, mats } from './art/materials.js';
@@ -78,11 +78,11 @@ export function createWorld(container){
  let rw=0,rh=0;function resize(){const w=Math.round(innerWidth),h=Math.round(innerHeight);if(w===rw&&h===rh)return;rw=w;rh=h;camera.aspect=w/h;applyViewShift(w,h);camera.updateProjectionMatrix();renderer.setSize(w,h);if(post)post.setSize(w,h,renderer.getPixelRatio())}addEventListener('resize',resize);resize();
  const el=renderer.domElement;el.style.touchAction='none';const pointers=new Map();let tapStart=null,pinchBase=0,pinchDist0=distance;
  const pinchSpan=()=>{const [a,b]=[...pointers.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
- el.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});try{el.setPointerCapture(e.pointerId)}catch{}if(pointers.size===1)tapStart={x:e.clientX,y:e.clientY,t:performance.now(),moved:false};else{tapStart=null;pinchBase=pinchSpan();pinchDist0=distGoal}});
+ el.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});try{el.setPointerCapture(e.pointerId)}catch{}if(pointers.size===1)tapStart={x:e.clientX,y:e.clientY,t:e.timeStamp,moved:false};else{tapStart=null;pinchBase=pinchSpan();pinchDist0=distGoal}});
  el.addEventListener('pointermove',e=>{const prev=pointers.get(e.pointerId);if(!prev)return;const cur={x:e.clientX,y:e.clientY};if(pointers.size>=2){pointers.set(e.pointerId,cur);if(pinchBase>0){distGoal=THREE.MathUtils.clamp(pinchDist0*pinchBase/Math.max(20,pinchSpan()),7,44)}return}
   if(tapStart&&Math.abs(cur.x-tapStart.x)+Math.abs(cur.y-tapStart.y)>10)tapStart.moved=true;if(window.__wildWalking){pointers.set(e.pointerId,cur);return}if(e.pointerType==='mouse'&&!(e.buttons&1)){pointers.set(e.pointerId,cur);return}
   yaw-=(cur.x-prev.x)*.006;pitch=THREE.MathUtils.clamp(pitch+(cur.y-prev.y)*.005,.12,.85);pointers.set(e.pointerId,cur);cameraUpdate()});
- const endPointer=(e,cancelled)=>{const was=tapStart;pointers.delete(e.pointerId);if(pointers.size<2)pinchBase=0;if(pointers.size===0)tapStart=null;if(!cancelled&&was&&!was.moved&&performance.now()-was.t<600){if(photoMode)return;if(buildMode){const bid=pickBuild(e.clientX,e.clientY);if(bid)window.dispatchEvent(new CustomEvent('wildfrontier:builditem',{detail:{id:bid}}));else{const g=pickGround(e.clientX,e.clientY);if(g)window.dispatchEvent(new CustomEvent('wildfrontier:ground',{detail:{x:g.x,z:g.z}}))}return}const a=pick(e.clientX,e.clientY);if(a)window.dispatchEvent(new CustomEvent('wildfrontier:select',{detail:a.userData}));else window.dispatchEvent(new CustomEvent('wildfrontier:tapempty'))}};
+ const endPointer=(e,cancelled)=>{const was=tapStart;pointers.delete(e.pointerId);if(pointers.size<2)pinchBase=0;if(pointers.size===0)tapStart=null;if(!cancelled&&was&&!was.moved&&e.timeStamp-was.t<600){if(photoMode)return;if(buildMode){const bid=pickBuild(e.clientX,e.clientY);if(bid)window.dispatchEvent(new CustomEvent('wildfrontier:builditem',{detail:{id:bid}}));else{const g=pickGround(e.clientX,e.clientY);if(g)window.dispatchEvent(new CustomEvent('wildfrontier:ground',{detail:{x:g.x,z:g.z}}))}return}const a=pick(e.clientX,e.clientY);if(a)window.dispatchEvent(new CustomEvent('wildfrontier:select',{detail:a.userData}));else window.dispatchEvent(new CustomEvent('wildfrontier:tapempty'))}};
  el.addEventListener('pointerup',e=>endPointer(e,false));el.addEventListener('pointercancel',e=>endPointer(e,true));el.addEventListener('contextmenu',e=>e.preventDefault());
  el.addEventListener('wheel',e=>{distGoal=THREE.MathUtils.clamp(distGoal+e.deltaY*.012,7,44)},{passive:true});
  function pick(clientX,clientY){pointer.x=clientX/innerWidth*2-1;pointer.y=-(clientY/innerHeight)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(animals,true);if(!hits.length)return nearTap(clientX,clientY);let obj=hits[0].object;while(obj.parent&&!obj.userData.kind)obj=obj.parent;return obj}
@@ -96,9 +96,9 @@ export function createWorld(container){
  function pickGround(cx,cy){pointer.x=cx/innerWidth*2-1;pointer.y=-(cy/innerHeight)*2+1;raycaster.setFromCamera(pointer,camera);const v=new THREE.Vector3();return raycaster.ray.intersectPlane(groundPlane,v)?v:null}
  function pickBuild(cx,cy){pointer.x=cx/innerWidth*2-1;pointer.y=-(cy/innerHeight)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(buildGroup.children,true);if(!hits.length)return null;let o=hits[0].object;while(o&&!o.userData.buildId)o=o.parent;return o?o.userData.buildId:null}
  function placeBuild(m,it){m.position.set(it.x,0,it.z);m.rotation.y=it.rot||0}
- function addBuildItem(it){if(buildItems.has(it.id))return false;const m=makeBuildModel(it.type);m.userData.buildId=it.id;m.userData.type=it.type;placeBuild(m,it);buildGroup.add(m);buildItems.set(it.id,m);return true}
- function updateBuildItem(it){const m=buildItems.get(it.id);if(m){placeBuild(m,it);if(ring.visible&&ring.userData.id===it.id)ring.position.set(it.x,.12,it.z)}}
- function removeBuildItem(id){const m=buildItems.get(id);if(!m)return false;buildGroup.remove(m);buildItems.delete(id);if(ring.userData.id===id)ring.visible=false;return true}
+ function addBuildItem(it){redrawShadows();if(buildItems.has(it.id))return false;const m=makeBuildModel(it.type);m.userData.buildId=it.id;m.userData.type=it.type;placeBuild(m,it);buildGroup.add(m);buildItems.set(it.id,m);return true}
+ function updateBuildItem(it){redrawShadows();const m=buildItems.get(it.id);if(m){placeBuild(m,it);if(ring.visible&&ring.userData.id===it.id)ring.position.set(it.x,.12,it.z)}}
+ function removeBuildItem(id){redrawShadows();const m=buildItems.get(id);if(!m)return false;buildGroup.remove(m);buildItems.delete(id);if(ring.userData.id===id)ring.visible=false;return true}
  function selectBuildItem(it,radius=1.6){if(!it){ring.visible=false;ring.userData.id=null;return}ring.userData.id=it.id;ring.scale.setScalar(radius);ring.position.set(it.x,.12,it.z);ring.visible=true}
  function setBuildMode(on){buildMode=!!on;if(!on)ring.visible=false;else distGoal=Math.max(distGoal,26)}
  function setPhotoMode(on){photoMode=!!on;if(on)distGoal=Math.min(distGoal,15);if(!on){camera.zoom=1;camera.updateProjectionMatrix()}}
@@ -207,7 +207,7 @@ export function createWorld(container){
   if(kind==='beaver'||kind==='riverOtter'){swim=Math.abs(a.position.x-7)<3.8&&Math.abs(a.position.z-1)<5.5;u.swimming=swim}
   if(kind!=='whoopingCrane')a.position.y=0;
   const run=mind.behaviour==='flee';const lying=u.lying=!!resting||(!moving&&anim==='rest');
-  u.rig.update(dt,{moving,anim,sleeping:lying,dozing:!resting,alert:!!u.alert||mind.fear>.45,fear:mind.fear,swim,flying,speedScale:run?1.9:Math.max(.5,(u.vel||0)/(u.speed||.45)),run});
+  if(u.inView!==false)u.rig.update(dt,{moving,anim,sleeping:lying,dozing:!resting,alert:!!u.alert||mind.fear>.45,fear:mind.fear,swim,flying,speedScale:run?1.9:Math.max(.5,(u.vel||0)/(u.speed||.45)),run});
  }
  let snapT=0,ptsT=0;
  function update(dt,keys){const t=clock.elapsedTime;snapT-=dt;ptsT-=dt;if(snapT<=0){snapshotOthers();snapT=.25}if(ptsT<=0){cachedPoints=pointsFor();ptsT=1}const px=ranger.position.x,pz=ranger.position.z;updateRanger(dt,keys);rangerMoving=Math.hypot(ranger.position.x-px,ranger.position.z-pz)>.001||!!(keys.forward||keys.back||keys.left||keys.right);for(let i=0;i<animals.length;i++)updateAnimal(animals[i],i,dt,t)}
@@ -234,14 +234,23 @@ export function createWorld(container){
   const U=art.sky.uniforms;U.horizon.value.set(P.horizon);U.top.value.set(P.top);U.sunDir.value.set(sun.position.x-14,sun.position.y,sun.position.z).normalize();U.sunColor.value.copy(sun.color);U.night.value=night?1:0;
   art.sky.cmats.forEach(m=>{m.color.set(night?'#3e3866':dusk?'#ffb8a6':dawn?'#ffd8c8':weather==='Light rain'?'#a6a6b8':'#ffffff');m.opacity=night?.35:weather==='Light rain'?.95:.85});
   art.horizon.ridgeMat.color.set(P.horizon).lerp(new THREE.Color(P.top),.35);art.diorama.setTime({night,dusk,sunDir:U.sunDir.value});setNight(night||dusk);lanterns.setNight(night||dusk);
-  if(phase!==lastPhase){lastPhase=phase;refreshEnv()}
+  if(phase!==lastPhase){lastPhase=phase;refreshEnv();redrawShadows()}
  }
  function renderFrame(){if(post)post.render();else renderer.render(scene,camera)}
  // quality control: switch tiers at runtime (pixel ratio, shadows, post-processing) without rebuilding the scene
+ const resolution=createResolution(s=>{renderer.setPixelRatio(Math.min(devicePixelRatio,tier.pixelRatio*s));if(post)post.setSize(rw,rh,renderer.getPixelRatio())},tier.res);
+ // shadow map: redrawn on a timer, or on Low only when the sun or the scenery changes
+ renderer.shadowMap.autoUpdate=false;let shadowWait=0,shadowDirty=3;
+ const redrawShadows=()=>{shadowDirty=Math.max(shadowDirty,1)};art.ready.then(redrawShadows);
+ function shadowTick(dt){shadowWait-=dt;if(shadowDirty>0||(tier.shadowEvery&&shadowWait<=0)||shadowWait<-12){shadowDirty=Math.max(0,shadowDirty-1);shadowWait=tier.shadowEvery;renderer.shadowMap.needsUpdate=true}}
+ // characters outside the view keep moving and thinking, but their skeletons rest
+ const frustum=new THREE.Frustum(),pv=new THREE.Matrix4(),ball=new THREE.Sphere();
+ const restingUpdate=function(force){if(this.userData.inView!==false)THREE.Object3D.prototype.updateMatrixWorld.call(this,force)};
+ function cullRigs(){camera.updateMatrixWorld();pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(pv);for(const o of shadowCasters()){if(o===ranger||!o)continue;ball.center.set(o.position.x,o.position.y+1,o.position.z);ball.radius=5;const v=frustum.intersectsSphere(ball);o.updateMatrixWorld=restingUpdate;if(o.userData.inView!==v){o.userData.inView=v;o.matrixWorldNeedsUpdate=true}o.visible=v&&!o.userData.hidden}}
  function applyTier(name){
-  tier=TIERS[name];renderer.setPixelRatio(Math.min(devicePixelRatio,tier.pixelRatio));renderer.shadowMap.enabled=tier.shadows;sun.castShadow=tier.shadows;
+  tier=TIERS[name];resolution.limits(tier.res);renderer.setPixelRatio(Math.min(devicePixelRatio,tier.pixelRatio*resolution.scale));shadowDirty=2;renderer.shadowMap.enabled=tier.shadows;sun.castShadow=tier.shadows;
   if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}sun.shadow.mapSize.set(tier.shadowMap,tier.shadowMap);
-  scene.traverse(o=>{if(o.material){[].concat(o.material).forEach(m=>m.needsUpdate=true)}});
+  claySweep();
   if(tier.post&&!post){try{post=createPost(renderer,scene,camera,{ao:tier.ao});post.setSize(innerWidth,innerHeight,renderer.getPixelRatio())}catch{post=null}}
   if(!tier.post&&post){post.dispose();post=null}
   renderer.toneMapping=post?THREE.NoToneMapping:THREE.ACESFilmicToneMapping;
@@ -249,7 +258,7 @@ export function createWorld(container){
   try{localStorage.setItem('wildfrontier.quality.auto',name)}catch{}
  }
  const perf={fps:0,tier:tierName};
- const governor=createGovernor(t=>{perf.tier=t;applyTier(t)},tierName);
+ const governor=createGovernor(t=>{perf.tier=t;applyTier(t)},tierName,()=>resolution.atMin());
  if(tier.post){try{post=createPost(renderer,scene,camera,{ao:tier.ao});renderer.toneMapping=THREE.NoToneMapping;post.setSize(innerWidth,innerHeight,renderer.getPixelRatio())}catch{post=null}}
  refreshEnv();
  const WATER=[[31,7,4.4],[25.5,8.2,2.3],[38,-10,5.2]];let wFrame=0;
@@ -265,17 +274,20 @@ export function createWorld(container){
  // Claymation pass: every solid material in the scene becomes plasticine; a slow sweep catches anything added later.
  let lastClaySweep=-9;
  const clayOpts=o=>o.name==='ground'?{boil:0,scale:.16,strength:1.1,soft:.55,rim:.08}:o.isInstancedMesh?{boil:0,scale:.6,strength:.4,soft:.6,rim:.1}:o.isSkinnedMesh?{boil:.01,scale:.7,strength:.6,soft:1,rim:.35}:{boil:.014,scale:.34,strength:.8,soft:.45,rim:.25};
- function claySweep(){clayifyTree(scene,clayOpts)}
+ function claySweep(){if(clayOn)clayifyTree(scene,clayOpts);scene.traverse(o=>{if(o.isSkinnedMesh)o.castShadow=tier.charShadows})}claySweep();
+ let skip=0;
  function animate(){
   const dt=Math.min(clock.getDelta(),.05);const t=clock.elapsedTime;
-  update(dt,window.__wildKeys||{});crowd.update(dt);art.update(t,dt,env,ranger.position);contact.update(shadowCasters());updateEmotes(dt);updateHerd(dt);torch.intensity+=((env.night?7:0)-torch.intensity)*Math.min(1,dt*3);if(clayOn){updateClay(t);if(t-lastClaySweep>2){lastClaySweep=t;claySweep()}}if((wFrame++&1)===0)rippleUpdate();
-  const f=governor.tick();if(f)perf.fps=Math.round(f);
+  update(dt,window.__wildKeys||{});crowd.update(dt);art.update(t,dt,env,ranger.position);contact.update(shadowCasters());updateEmotes(dt);updateHerd(dt);torch.intensity+=((env.night?7:0)-torch.intensity)*Math.min(1,dt*3);if(clayOn)updateClay(t);if(t-lastClaySweep>2){lastClaySweep=t;claySweep()}if((wFrame++&1)===0)rippleUpdate();
+  // a full-screen panel hides most of the view on phones: draw it only now and then
+  const covered=hooks.covered&&hooks.covered();
+  if(covered)resolution.pause();else{const f=governor.tick();if(f)perf.fps=Math.round(f);resolution.tick()}
   if(cine){cine.t+=dt;const k=Math.min(1,cine.t/cine.duration);const e=k*k*(3-2*k);camera.position.copy(cine.P.getPoint(e));camera.lookAt(cine.Lk.getPoint(e));if(k>=1)stopCinematic()}
-  renderFrame();requestAnimationFrame(animate);
+  if(!covered||skip++%8===0){cullRigs();shadowTick(dt);renderFrame()}requestAnimationFrame(animate);
  }
  animate();
  return {scene,camera,renderer,animals,ranger,addAnimal,removeAnimal,addBuildItem,updateBuildItem,removeBuildItem,selectBuildItem,setBuildMode,setPhotoMode,setZoom,photoSubjects,capture,syncStaff,setVisitors,nearResearchCentre,focusResearchCentre(){following=false;target.set(-21,0,-7);cameraUpdate()},nearClinic(){return ranger.position.distanceTo(new THREE.Vector3(-21,0,5))<6.5},focus(x,z){following=false;target.set(x,0,z);cameraUpdate()},setAnimalStage,setAnimalState,setAnimalAction,setEnvironment,
-  setConservationProject(name){if(name==='nestBoxes')art.nestBoxes.visible=true;if(name==='riparian')art.willow.visible=true;if(name==='cameraTraps')art.cameraTraps.visible=true;if(name==='wetlandExpansion')art.wetland.visible=true;if(name==='meadowCorridor')art.meadow.visible=true;if(name==='highlandReserve')art.highland.visible=true},
+  setConservationProject(name){redrawShadows();if(name==='nestBoxes')art.nestBoxes.visible=true;if(name==='riparian')art.willow.visible=true;if(name==='cameraTraps')art.cameraTraps.visible=true;if(name==='wetlandExpansion')art.wetland.visible=true;if(name==='meadowCorridor')art.meadow.visible=true;if(name==='highlandReserve')art.highland.visible=true},
   getYaw:()=>yaw,showEmote,setMigration,setViewShift(px){viewShift=Math.max(0,Math.round(px||0));applyViewShift(Math.round(innerWidth),Math.round(innerHeight));camera.updateProjectionMatrix()},playCinematic,stopCinematic,setPlantings,setMarkers,revealAnimal,hideAnimal,setAIPoints(p){dynamicPoints={water:p.water||[],shelter:p.shelter||[],food:p.food||[],enrich:p.enrich||[]};cachedPoints=pointsFor()},setAIHooks(h){Object.assign(hooks,h)},minds:()=>animals.map(a=>({id:a.userData.id,kind:a.userData.kind,behaviour:a.userData.mind&&a.userData.mind.behaviour,fear:a.userData.mind&&a.userData.mind.fear})),
   setConservationProgress,pick,perf,get tier(){return governor.tier},setQuality(n){governor.set(n);try{localStorage.setItem('wildfrontier.quality',n)}catch{}},art,renderFrame};
 }

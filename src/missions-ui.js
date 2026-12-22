@@ -70,7 +70,10 @@ export function mountMissionsUI({rescue,director,activities,events,sanct,world,t
   else if(a==='build'){close();actions.build()}
   else if(a==='evchoose'){const r=events.choose(id,t.dataset.c);toast(r.message);afterChange();render()}
  }
- function open(startTab){if(panel){close();return}if(startTab)tab=startTab;panel=document.createElement('section');panel.className='sanctuary-panel missions-panel';panel.setAttribute('role','dialog');document.body.appendChild(panel);panel.addEventListener('click',onClick);panel.addEventListener('pointerdown',()=>{pointerDown=true});['pointerup','pointercancel','pointerleave'].forEach(ev=>panel.addEventListener(ev,()=>{pointerDown=false}));render()}
+ function open(startTab){if(panel){close();return}
+  // start on whichever page has something to do
+  const calls=rescue.summary().cases.some(c=>c.phase!=='closed'),jobs=director.summary().active.length||(events&&events.summary().active.length);
+  tab=startTab||(calls||!jobs?'rescues':'ops');panel=document.createElement('section');panel.className='sanctuary-panel missions-panel';panel.setAttribute('role','dialog');document.body.appendChild(panel);panel.addEventListener('click',onClick);panel.addEventListener('pointerdown',()=>{pointerDown=true});['pointerup','pointercancel','pointerleave'].forEach(ev=>panel.addEventListener(ev,()=>{pointerDown=false}));render()}
  function close(){if(panel){panel.remove();panel=null}}
  function refresh(){if(!panel||pointerDown||Date.now()-lastRender<2500)return;render()}
  const badge=()=>rescue.summary().cases.filter(c=>c.phase!=='closed').length+director.summary().active.length+(events?events.summary().active.filter(e=>!e.choice).length:0);

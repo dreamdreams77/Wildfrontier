@@ -9,10 +9,14 @@ import { buildSavannaDetail } from './detail.js';
 import { createAtmosphere } from './atmosphere.js';
 import { buildKenneyLandmarks } from './kenney.js';
 import { buildClayDiorama } from './claydiorama.js';
+import { batchStatic } from './batch.js';
+import { mats } from './materials.js';
+import { lamp } from './structures.js';
 
 // Lays out the whole reserve: woodland, creek, savanna and every building, using the coordinates the game logic expects.
 export function buildWorldArt(scene,{tier}={}){
  const art={};const F=tier.foliage,G=tier.grass;
+ for(const m of [mats.leaf(),mats.leafDry(),lamp.mat])m.userData.live=true;   // recoloured at runtime
  art.ground=buildGround(scene,{tier});
  art.sky=buildSky(scene);
  const fog=scene.fog?scene.fog.color:new THREE.Color('#a9b7a0');
@@ -81,6 +85,8 @@ export function buildWorldArt(scene,{tier}={}){
  // ----- savanna -----
  buildSavannaArt(scene);
  buildSavannaDetail(scene,art,{F,G});
+ const movers=new Set([art.ground,art.creek,art.grass,art.savannaGrass,art.flowers,art.sky.dome,art.nestBoxes,art.cameraTraps,art.willow,art.highland,art.wetland,art.meadow,...(art.ripples||[])]);
+ art.batch=batchStatic(scene,scene.children.filter(o=>!movers.has(o)&&!o.isLight));
 
  // ----- ambient life: butterflies, fireflies, rain -----
  art.butterflies=[];
@@ -98,7 +104,7 @@ export function buildWorldArt(scene,{tier}={}){
 
  art.atmosphere=createAtmosphere(scene,{tier});
  art.diorama=buildClayDiorama(scene,art);
- buildKenneyLandmarks(scene,art).catch(e=>console.warn('landmarks',e&&e.message));
+ art.ready=buildKenneyLandmarks(scene,art).then(()=>{batchStatic(scene,[art.kenney.group])}).catch(e=>console.warn('landmarks',e&&e.message));
  art.update=(t,dt,env,focus={x:24,z:0})=>{art.atmosphere.update(t,dt,env,focus);art.diorama.update(dt);if(art.kenney)art.kenney.update(t);
   wind.uTime.value=t;wind.uStrength.value=env.wind;updateWater(t);art.sky.update(dt);
   art.butterflies.forEach(({group,wings},i)=>{group.visible=(env.season==='Spring'||env.season==='Summer')&&!env.rain&&!env.night;const ph=t*.72+group.userData.phase;group.position.set(group.userData.home.x+Math.sin(ph)*.72,.65+Math.sin(ph*1.7)*.2+(i%4)*.22,group.userData.home.z+Math.cos(ph*.83)*.58);group.rotation.y=Math.sin(ph)*.65+Math.PI/2*0;wings.forEach(({mesh,side})=>{mesh.rotation.z=side*(.2+Math.abs(Math.sin(t*13+i))*1.05)})});
