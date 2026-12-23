@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { loft, blobGeo, lathe, xform, paintColor, Rig, autoSkin, bindRigid } from './meshkit.js';
+import { soundNormals, loft, blobGeo, lathe, xform, paintColor, Rig, autoSkin, bindRigid } from './meshkit.js';
 import { animalEye, shade } from './sculpt.js';
 import { mats, eyeMaterial } from './materials.js';
 
@@ -130,7 +130,7 @@ function build(look){
  if(look.camera){for(const s of [-1,1])rigid(roll([[s*.075,1.145,.08,.01],[s*.09,1.04,.165,.01],[s*.05,.93,.205,.01]],[.12,.08,.07],{radial:5,rings:6}),'chest');ball('chest',[0,.905,.215],[.066,.048,.036],[.1,.1,.12]);ball('chest',[0,.9,.252],[.032,.032,.022],[.3,.32,.38]);ball('chest',[.035,.957,.215],[.014,.012,.012],C('#cf6a62'),{seg:6})}
 
  rig.finish();
- const body=mergeGeometries(parts.map(g=>{g.deleteAttribute('uv');return g}),false);
+ const body=soundNormals(mergeGeometries(parts.map(g=>{g.deleteAttribute('uv');return g}),false));
  const mesh=new THREE.SkinnedMesh(body,mats.people());mesh.name='body';mesh.add(rig.root);mesh.bind(rig.skeleton());mesh.castShadow=true;mesh.receiveShadow=true;body.computeBoundingSphere();body.boundingSphere.radius*=1.15;
  // eyes are separate so they can blink
  const eg=animalEye(S(.043),C('#6b4226'),shade(skin,.8),.95),eyeMat=eyeMaterial();eyeMat.userData.noClay=true;

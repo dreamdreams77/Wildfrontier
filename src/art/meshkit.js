@@ -48,7 +48,12 @@ export function paintColor(g,rgb){const n=g.attributes.position.count,a=[];for(l
 const ensure=g=>{const n=g.attributes.position.count;if(!g.attributes.uv)g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(n*2),2));if(!g.attributes.color)paintColor(g,[1,1,1]);if(!g.attributes.normal)g.computeVertexNormals();return g};
 export function merge(list,withSkin=false){
  list=list.map(g=>{ensure(g);if(withSkin&&!g.attributes.skinIndex){const n=g.attributes.position.count;g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(new Uint16Array(n*4),4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(new Float32Array(n*4),4))}return g});
- return mergeGeometries(list.map(g=>g.index?g:g),false);
+ return soundNormals(mergeGeometries(list,false));
+}
+// Pinched ends leave points with no direction at all, and lighting one of those gives a broken pixel: point them up.
+export function soundNormals(g){
+ const n=g&&g.attributes.normal;if(n)for(let i=0;i<n.count;i++){const l=Math.hypot(n.getX(i),n.getY(i),n.getZ(i));if(!(l>1e-3))n.setXYZ(i,0,1,0)}
+ return g;
 }
 
 // ---- Skeleton + automatic skin weights ----

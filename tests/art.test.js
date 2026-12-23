@@ -129,3 +129,8 @@ test('people glide as they walk instead of hopping from leg to leg',()=>{
   const v=y.slice(1).map((a,i)=>a-y[i]),kick=Math.max(...v.slice(1).map((a,i)=>Math.abs(a-v[i])));
   assert.ok(Math.max(...y)-Math.min(...y)<.04,'hips stay nearly level');assert.ok(kick<.003,'no jolt between steps');
 });
+
+test('no animal or person has a surface point without a direction (it would light up as a broken pixel)',()=>{
+  for(const o of [...Object.keys(SPECS).map(k=>makeCreature(k)),makeRole('ranger'),makeVisitor(1)])o.traverse(m=>{const n=m.isMesh&&m.geometry.attributes.normal;if(!n)return;
+    for(let i=0;i<n.count;i++)assert.ok(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))>1e-3,(o.userData.kind||'person')+' '+m.name)});
+});

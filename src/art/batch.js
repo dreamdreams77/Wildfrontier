@@ -21,7 +21,7 @@ export function mergeMeshes(meshes) {
     if (!a.normal) g.computeVertexNormals();
     for (let i = 0; i < n; i++) {
       v.fromBufferAttribute(a.position, i).applyMatrix4(m.matrixWorld).toArray(P, (o + i) * 3);
-      v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(nm).normalize().toArray(N, (o + i) * 3);
+      v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(nm).normalize(); if (!(v.lengthSq() > .5)) v.set(0, 1, 0); v.toArray(N, (o + i) * 3);
       if (U && a.uv) { U[(o + i) * 2] = a.uv.getX(i); U[(o + i) * 2 + 1] = a.uv.getY(i); }
       if (C && a.color) { C[(o + i) * 3] = a.color.getX(i); C[(o + i) * 3 + 1] = a.color.getY(i); C[(o + i) * 3 + 2] = a.color.getZ(i); }
     }
