@@ -89,7 +89,7 @@ const V_WORLD = `
 #ifdef USE_INSTANCING
 cw=instanceMatrix*cw;
 #endif
-cw=modelMatrix*cw;vClayW=cw.xyz;vClayWN=normalize(mat3(modelMatrix)*objectNormal);}`;
+cw=modelMatrix*cw;vClayW=cw.xyz;vClayWN=normalize(mat3(modelMatrix)*objectNormal+vec3(0.,1e-5,0.));}`;
 const F_COMMON = `
 uniform sampler2D uClayMap;uniform float uClayFrame;uniform float uClayScale;uniform float uClayStrength;uniform float uClaySoft;uniform float uClayRim;
 uniform vec3 uClayShadow;uniform vec3 uClayBounce;uniform vec3 uClayRimColor;uniform float uClaySat;varying vec3 vClayW;varying vec3 vClayWN;`;
@@ -101,7 +101,7 @@ const F_MAP = `
  diffuseColor*=sampledDiffuseColor;
 #endif`;
 const F_COLOR = `
-vec3 clayN=normalize(vClayWN);vec3 clayB=pow(abs(clayN),vec3(4.));clayB/=dot(clayB,vec3(1.));
+vec3 clayN=normalize(vClayWN+vec3(0.,1e-5,0.));vec3 clayB=pow(abs(clayN),vec3(4.));clayB/=dot(clayB,vec3(1.));
 vec2 clayJ=vec2(fract(uClayFrame*.618),fract(uClayFrame*.382))*.012;
 #ifdef CLAY_LITE
 vec2 clayUV=clayB.x>clayB.y&&clayB.x>clayB.z?vClayW.zy:clayB.y>clayB.z?vClayW.xz:vClayW.xy;
@@ -150,7 +150,7 @@ export function clayify(material, { boil = .012, scale = .9, strength = .55, sof
     if (f.includes('#include <map_fragment>')) f = f.replace('#include <map_fragment>', F_MAP);
     f = f.replace('#include <color_fragment>', '#include <color_fragment>' + F_COLOR)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>' + F_ROUGH)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + F_NORMAL)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if(!(dot(normal,normal)>.25))normal=normalize(vViewPosition);' + F_NORMAL)   // one broken pixel would be smeared into a black box by the glow
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>' + F_LIGHT);
     s.fragmentShader = f;
   };

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { stopMotionRig } from './clay.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { loft, blobGeo, xform, Rig, autoSkin, bindRigid, V } from './meshkit.js';
+import { soundNormals, loft, blobGeo, xform, Rig, autoSkin, bindRigid, V } from './meshkit.js';
 import { bodyMaterial, limbMaterial, eyeMaterial } from './materials.js';
 import { smooth } from './noise.js';
 import { buildQuad } from './quad.js';
@@ -48,7 +48,7 @@ function buildOwl(spec){
  const eg=animalEye(.066*k,rgb('#4a2c14'),shade(back,.8),.75),eyeMat=eyeMaterial();eyeMat.userData.noClay=true;
  const eyes=[-1,1].map(s=>{const m=new THREE.Mesh(eg,eyeMat);m.name=s<0?'eyeL':'eyeR';m.position.set(s*.098*k,(hy+.012-1.0)*k,(.03+.2-.03)*k);m.rotation.y=s*.3;return m});
  const geo=join(parts);geo.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count*2),2));rig.finish();
- const mesh=new THREE.SkinnedMesh(geo,limbMaterial());mesh.name='body';mesh.add(rig.root);mesh.bind(rig.skeleton());mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;rig.map.head.add(...eyes);
+ soundNormals(geo);const mesh=new THREE.SkinnedMesh(geo,limbMaterial());mesh.name='body';mesh.add(rig.root);mesh.bind(rig.skeleton());mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;rig.map.head.add(...eyes);
  const group=new THREE.Group();group.add(mesh);return {group,height:1.35*k,length:.5*k};
 }
 
@@ -114,7 +114,7 @@ function buildBird(kind,spec){
  autoSkin(torso,[{idx:rig.idx('root'),a:tailB,b:chest},...np.map((p,i)=>({...rig.seg('neck'+(i+1))})),rig.seg('head')],{pow:2.5,top:2});
  const limbG=mergeGeometries(limbs.map(g=>{g.deleteAttribute('uv');if(!g.attributes.skinIndex)bindRigid(g,0);return g}),false);
  for(const g of [torso,limbG])if(!g.attributes.uv)g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count*2),2));
- const geo=mergeGeometries([torso,limbG],true);rig.finish();
+ const geo=soundNormals(mergeGeometries([torso,limbG],true));rig.finish();
  const mesh=new THREE.SkinnedMesh(geo,[mat,limbMaterial()]);mesh.name='body';mesh.add(rig.root);mesh.bind(rig.skeleton());mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
  rig.map.head.add(...eyeMeshes);
  const group=new THREE.Group();group.add(mesh);
@@ -141,7 +141,7 @@ function buildTurtle(kind,spec){
  const shellG=mergeGeometries(parts.map(g=>{autoSkin(g,[rig.seg('root')],{top:1});return g}),false);
  const limbG=mergeGeometries(limbs.map(g=>{g.deleteAttribute('uv');return g}),false);
  for(const g of [shellG,limbG])if(!g.attributes.uv)g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count*2),2));
- const geo=mergeGeometries([shellG,limbG],true);rig.finish();
+ const geo=soundNormals(mergeGeometries([shellG,limbG],true));rig.finish();
  const mesh=new THREE.SkinnedMesh(geo,[bodyMaterial({back:spec.coat.back,belly:spec.coat.belly,dark:spec.coat.dark,marks:'plates',accent:spec.coat.accent,accentArea:'tip',seed:spec.coat.seed}),limbMaterial()]);
  mesh.name='body';mesh.add(rig.root);mesh.bind(rig.skeleton());mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
  rig.map.head2.add(...eyes);const group=new THREE.Group();group.add(mesh);

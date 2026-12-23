@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { loft, blobGeo, Rig, autoSkin, bindRigid, V } from './meshkit.js';
+import { loft, blobGeo, Rig, autoSkin, bindRigid, V, soundNormals } from './meshkit.js';
 import { bodyMaterial, limbMaterial, eyeMaterial } from './materials.js';
 import { smooth } from './noise.js';
 import { rgb, mix, shade, transform, join, paint, animalEye, earGeo, headGeo, facePainter, onHead, snapTo, HEAD_SHAPES } from './sculpt.js';
@@ -235,6 +235,7 @@ export function buildQuad(kind, spec, opts, cute = opts.young ? 1.16 : 1) {
   const limbs = join(parts);
   for (const g of [torso, limbs]) if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
   const geo = mergeGeometries([hides.length ? mergeGeometries([torso, ...hides]) : torso, limbs], true); rig.finish();
+  soundNormals(geo);
   const mesh = new THREE.SkinnedMesh(geo, [bodyMaterial({ back: spec.coat.back, belly: spec.coat.belly, dark: spec.coat.dark, marks, seed }), limbMaterial()]);
   mesh.name = 'body'; mesh.add(rig.root); mesh.bind(rig.skeleton()); mesh.castShadow = mesh.receiveShadow = true; geo.computeBoundingSphere(); geo.boundingSphere.radius *= 1.15;
   rig.map.head.add(...eyes);

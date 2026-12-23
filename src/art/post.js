@@ -9,7 +9,10 @@ const GradeShader={uniforms:{tDiffuse:{value:null},warm:{value:.035},vig:{value:
 export function createPost(renderer,scene,camera,{ao=true}={}){
  const size=renderer.getSize(new THREE.Vector2()),maxPR=Math.min(renderer.getPixelRatio(),1.5),rt=new THREE.WebGLRenderTarget(Math.max(1,size.x),Math.max(1,size.y),{type:THREE.HalfFloatType,samples:maxPR>1.2?2:0});
  const composer=new EffectComposer(renderer,rt);composer.setPixelRatio(maxPR);composer.addPass(new RenderPass(scene,camera));
- let gtao=null;if(ao){try{gtao=new GTAOPass(scene,camera,size.x,size.y);gtao.output=GTAOPass.OUTPUT.Default;gtao.updateGtaoMaterial({radius:.45,distanceExponent:1.1,thickness:1,scale:1,samples:8,distanceFallOff:1,screenSpaceRadius:false});gtao.updatePdMaterial({lumaPhi:10,depthPhi:2,normalPhi:3,radius:4,rings:2,samples:8});gtao.blendIntensity=.62;composer.addPass(gtao)}catch{gtao=null}}
+ let gtao=null;if(ao){try{gtao=new GTAOPass(scene,camera,size.x,size.y);gtao.output=GTAOPass.OUTPUT.Default;gtao.updateGtaoMaterial({radius:.45,distanceExponent:1.1,thickness:1,scale:1,samples:8,distanceFallOff:1,screenSpaceRadius:false});gtao.updatePdMaterial({lumaPhi:10,depthPhi:2,normalPhi:3,radius:4,rings:2,samples:8});gtao.blendIntensity=.62;
+  // glows, rings and mist are not solid: leave them out of the corner shading, or their square outlines show up as dark patches
+  const hide=gtao._overrideVisibility;gtao._overrideVisibility=function(){hide.call(this);this.scene.traverse(o=>{const m=o.material;if(o.visible&&m&&(o.isSprite||!Array.isArray(m)&&m.transparent&&!m.depthWrite)){o.visible=false;this._visibilityCache.push(o)}})};
+  composer.addPass(gtao)}catch{gtao=null}}
  const bloom=new UnrealBloomPass(new THREE.Vector2(size.x,size.y),.11,.55,1.02);composer.addPass(bloom);const grade=new ShaderPass(GradeShader);composer.addPass(grade);composer.addPass(new OutputPass());
  return{composer,gtao,bloom,grade,setSize(w,h,pr){composer.setPixelRatio(Math.min(pr,1.5));composer.setSize(w,h)},render(){composer.render()},dispose(){composer.dispose();rt.dispose()}};
 }
